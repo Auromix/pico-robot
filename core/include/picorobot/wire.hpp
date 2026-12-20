@@ -88,7 +88,7 @@ inline std::string bindLine(const Robot& r, const World& w, uint64_t epoch, cons
     return s + "\n";
 }
 inline std::string commandLine(const Robot& r, uint64_t epoch, uint64_t seq, int steps, int arm,
-                               bool policy, const Command& c, const BodyInput& body = {}) {
+                               bool policy, const Command& c, const BodyInput& body = BodyInput{}) {
     std::string s = "PR3 C " + std::to_string(epoch) + " " + std::to_string(seq) + " " +
                     std::to_string(steps) + " " + std::to_string(arm) + (policy ? " 1 " : " 0 ") +
                     std::to_string(body.mask);

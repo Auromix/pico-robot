@@ -94,7 +94,7 @@ class Connection {
         sentAt = now;
     }
     bool update(double now, int& budget, int active, bool policy, const Command& command,
-                const BodyInput& body = {}) {
+                const BodyInput& body = BodyInput{}) {
         if (fd < 0)
             return false;
         if (now < sentAt || now - sentAt > (phase == Phase::Connected ? wire::lease
