@@ -16,7 +16,7 @@ def build():
     source = scenes.read_specs(directory)
     design = home.build(source["instances"])
     path = directory / "collision.json"
-    body = "[\n" + ",\n".join("  " + json.dumps(x) for x in design.solid) + "\n]\n"
+    body = "[\n" + ",\n".join("  " + json.dumps(scenes.stable(x)) for x in design.solid) + "\n]\n"
     if "--check" in sys.argv:
         if path.read_text() != body:
             raise RuntimeError("Regenerate collision.json")

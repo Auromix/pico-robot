@@ -189,3 +189,22 @@ def test_other_scene_does_not_change_saved_world(tmp_path, new_pack):
     together = scenes.cpp({"assembly": world, **WORLDS})
     assert world["fingerprint"] in together
     assert all(w["fingerprint"] in together for w in WORLDS.values())
+
+
+def test_scene_fingerprint_tolerates_only_subprecision_libm_noise(tmp_path, new_pack, monkeypatch):
+    import math
+
+    directory, description = new_pack
+    original = scenes.resolve(directory, tmp_path)
+    sin, cos = math.sin, math.cos
+    monkeypatch.setattr(scenes.math, "sin", lambda x: math.nextafter(sin(x), 1.0))
+    monkeypatch.setattr(scenes.math, "cos", lambda x: math.nextafter(cos(x), 0.0))
+    assert scenes.resolve(directory, tmp_path) == original
+    description["instances"][0]["yaw"] += 0.00001
+    (directory / "scene.json").write_text(json.dumps(description))
+    assert scenes.resolve(directory, tmp_path)["fingerprint"] != original["fingerprint"]
+    assert scenes.stable([-1e-16, (1.0 + 1e-15,)]) == [0.0, [1.0]]
+    assert json.dumps(scenes.stable(-1.0e-18)) == "0.0"
+    assert scenes.stable(0.05000001) != scenes.stable(0.05)
+    with pytest.raises(ValueError):
+        scenes.stable(math.inf)

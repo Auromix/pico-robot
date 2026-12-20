@@ -68,6 +68,23 @@ def check_patch(a):
     check(min(numbers(a["extent"], 2)) > 0.001, "Invalid placement area")
 
 
+def stable(value):
+    """Snap derived metres and radians to the same grid on libSystem and glibc.
+
+    A one-bit difference from sin/cos would otherwise change the transport
+    fingerprint. Preserve user input, and normalise signed zero in derived data.
+    """
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("Non-finite scene value")
+        return round(value, 10) or 0.0
+    if isinstance(value, (tuple, list)):
+        return [stable(v) for v in value]
+    if isinstance(value, dict):
+        return {k: stable(v) for k, v in value.items()}
+    return value
+
+
 def read_specs(directory, root=ROOT):
     raw = load(directory / "scene.json")
     check(
@@ -138,7 +155,7 @@ def read_specs(directory, root=ROOT):
         o["area"] = ids[o["at"]]
         a = raw["surfaces"][o["area"]]
         angle = math.radians(numbers([o.pop("yaw", 0)], 1)[0])
-        o["yaw"] = angle
+        o["yaw"] = stable(angle)
         if o["motion"] == "free":
             if o.get("placement") == "floor":
                 check(a.get("floor"), "Missing floor zone")
@@ -160,7 +177,7 @@ def read_specs(directory, root=ROOT):
         else:
             check("xy" not in o, "Mounted bodies use a fixed position")
             numbers(o["position"], 3)
-        o["rotation"] = [0, 0, math.sin(0.5 * angle), math.cos(0.5 * angle)]
+        o["rotation"] = stable([0, 0, math.sin(0.5 * angle), math.cos(0.5 * angle)])
     raw["initial"] = ids[raw["default_view"]]
     return raw
 
