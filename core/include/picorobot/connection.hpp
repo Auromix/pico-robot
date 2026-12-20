@@ -69,7 +69,7 @@ class Connection {
         binding = wire::bindLine(r, w, generation, layout);
         requested = 0;
         seq = received = 0;
-        last = State{};
+        last.clear();
         plugin = newton = false;
         rtt = 0;
         fd = ::socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);

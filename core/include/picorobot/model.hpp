@@ -19,7 +19,7 @@ struct Manipulation {
 };
 struct BodyInput {
     enum Index { Waist, LeftLeg, RightLeg, Count };
-    Pose poses[Count]{};
+    std::array<Pose, Count> poses{};
     unsigned mask = 0;
     bool valid(int i) const { return (mask & (1u << i)) != 0; }
 };
@@ -40,8 +40,13 @@ struct BodyState {
 };
 struct State {
     uint64_t step{};
-    Arm arms[maxArms]{};
-    BodyState objects[maxObjects]{};
+    std::array<Arm, maxArms> arms{};
+    std::array<BodyState, maxObjects> objects{};
+    void clear() {
+        step = 0;
+        arms.fill(Arm{});
+        objects.fill(BodyState{});
+    }
     float time() const { return float(step) * physicsDt; }
 };
 struct Links {
@@ -147,7 +152,7 @@ inline bool validAction(const World& w, const Manipulation& a) {
     return x.driven() && a.value >= x.lo - .00001f && a.value <= x.hi + .00001f;
 }
 inline bool initialise(State& s, const Robot& r, const World& w, const Layout& layout) {
-    s = State{};
+    s.clear();
     Command c = home(r);
     for (int a = 0; a < r.arms; ++a)
         if (!solve(r, a, c.arms[a], s.arms[a]))
