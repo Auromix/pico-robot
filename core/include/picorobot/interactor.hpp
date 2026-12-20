@@ -353,7 +353,7 @@ struct Interactor {
             break;
         case Action::Track:
             menu.body = !menu.body;
-            cell.body = {};
+            cell.body = BodyInput{};
             break;
         case Action::Scale:
             menu.speed = (menu.speed + 1) % 3;
@@ -522,7 +522,7 @@ struct Interactor {
             if (!cell.paused)
                 cell.stopInput();
             resetHands();
-            cell.body = {};
+            cell.body = BodyInput{};
             if (focus)
                 cell.update(now, 0);
             return {};
@@ -531,7 +531,7 @@ struct Interactor {
             center(input.head, now);
         Pose inv = origin.inverse();
         head = inv * input.head;
-        cell.body = {};
+        cell.body = BodyInput{};
         if (menu.body) {
             for (int k = 0; k < BodyInput::Count; ++k)
                 if (input.body.valid(k) && input.body.poses[k].valid()) {

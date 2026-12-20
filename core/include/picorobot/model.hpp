@@ -147,7 +147,7 @@ inline bool validAction(const World& w, const Manipulation& a) {
     return x.driven() && a.value >= x.lo - .00001f && a.value <= x.hi + .00001f;
 }
 inline bool initialise(State& s, const Robot& r, const World& w, const Layout& layout) {
-    s = {};
+    s = State{};
     Command c = home(r);
     for (int a = 0; a < r.arms; ++a)
         if (!solve(r, a, c.arms[a], s.arms[a]))

@@ -173,7 +173,7 @@ struct Workcell {
     }
     void stopInput() {
         hold();
-        body = {};
+        body = BodyInput{};
         if (mode != Mode::Direct || custom)
             manual();
         tell(Note::Tracking);
