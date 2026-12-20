@@ -41,3 +41,12 @@ Saved/
 *.obb
 *.pak
 StagedBuilds/
+build-*/
+unreal/Content/Robots/
+unreal/Content/Notices/
+unreal/Content/RobotMaterials/
+unreal/Build/Android/
+unreal/Content/Scenes/
+unreal/Content/EnvironmentTextures/
+unreal/Content/Models/
+*.blend1

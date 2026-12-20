@@ -1,0 +1,26 @@
+{
+    "FileVersion": 3,
+    "EngineAssociation": "5.8",
+    "Category": "Simulation",
+    "Description": "On-headset robot workbench with optional Newton companion.",
+    "Modules": [
+        { "Name": "PicoBody", "Type": "Runtime", "LoadingPhase": "PostConfigInit" },
+        { "Name": "PicoRobot", "Type": "Runtime", "LoadingPhase": "Default" }
+    ],
+    "Plugins": [
+        { "Name": "OpenXR", "Enabled": true },
+        { "Name": "XRBase", "Enabled": true },
+        { "Name": "PICOController", "Enabled": true },
+        { "Name": "OpenXRHandTracking", "Enabled": true },
+        { "Name": "EnhancedInput", "Enabled": true },
+        { "Name": "ProceduralMeshComponent", "Enabled": true },
+        { "Name": "PythonScriptPlugin", "Enabled": true, "TargetAllowList": ["Editor"] },
+        { "Name": "OnlineSubsystemGooglePlay", "Enabled": false },
+        { "Name": "AndroidPermission", "Enabled": true },
+        { "Name": "AndroidFileServer", "Enabled": false },
+        { "Name": "Fab", "Enabled": false },
+        { "Name": "Bridge", "Enabled": false },
+        { "Name": "NNEDenoiser", "Enabled": false }
+    ],
+    "TargetPlatforms": ["Android","Mac"]
+}

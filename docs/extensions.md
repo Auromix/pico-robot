@@ -1,40 +1,96 @@
-# Replace one component at a time
+# Extending PICO Robot
+
+A scene controls where things live. A robot pack controls the arm topology and link geometry. An input adapter produces poses or gestures. A policy produces absolute goals. A physics backend advances state. The Unreal view draws that state. A change to a policy should require no edits to the APK, robot geometry or solver.
+
+| Change | Start here | How it takes effect |
+| --- | --- | --- |
+| Host control algorithm | [scan.py](../host/pico_robot/policies/scan.py) | Restart the companion with `--policy` |
+| Host simulation | [model.py](../host/pico_robot/model.py), [newton_backend.py](../host/pico_robot/newton_backend.py) | Restart with `--backend` |
+| Local algorithm or solver | [policy.hpp](../core/include/picorobot/policy.hpp), [model.hpp](../core/include/picorobot/model.hpp) | Rebuild the app |
+| Robot model | [packs](../packs), [model import](../tools/robots) | Rebuild both endpoints |
+| Scene or household object | [scenes](../scenes), [assets](../assets), [authoring](authoring.md) | Rebuild both endpoints |
+| Input device | [RobotPawn.cpp](../unreal/Source/PicoRobot/RobotPawn.cpp), [interactor.hpp](../core/include/picorobot/interactor.hpp) | Rebuild the app |
+| Furniture layout | **Scene → Edit** on the headset | Save locally, then reset |
+
+The [coordinate convention and protocol](protocol.md) are shared. All numeric examples use metres, seconds, radians and XYZW unit quaternions. Treat plugin code as trusted local code. A headset cannot request an import or supply a module path.
+
+## Write a control algorithm
+
+Use the matching release of the companion. Start with the bundled example.
+
+```sh
+pico-robot serve --usb --warmup all --policy pico_robot.policies.scan:create
+```
+
+Choose the host in **Physics**, select **Host policy** and press **Run**. The sample rotates a tool while tracing an arc. For direct joint control, pause, switch back to manual, select joint control and then try the policy again.
+
+To add your own policy, save this file as `hold.py` next to your launch terminal. Run `PYTHONPATH=. pico-robot serve --usb --warmup all --policy hold:create`.
+
+```python
+from pico_robot.model import JointTarget, Target
+
+def create(pack, scene):
+    class Hold:
+        def sample(self, state, request):
+            goals = list(request.requested)
+            i = request.arm
+            wanted = goals[i]
+            if isinstance(wanted, JointTarget):
+                goals[i] = JointTarget(tuple(wanted.positions), close=wanted.close)
+            else:
+                goals[i] = Target(wanted.x, wanted.y, wanted.z,
+                                  close=wanted.close, rotation=wanted.rotation)
+            return tuple(goals)
+    return Hold()
+```
+
+- Return exactly one goal per controlled arm. Preserve other arms unless you intend to command them. Joint commands omit the two simulated pad displacements. `close` ranges from 0 to 1.
+- `state.step` counts completed 2 ms steps. `state.joints` includes the finger strokes. `state.normals` contains two pad forces per arm. Use `state.body(id)` for a scene object.
+- `request.body.waist`, `left_leg` and `right_leg` each hold a tracked pose or `None`. Never infer a stationary limb from a missing sample.
+- A policy is created at session bind and called once per nonempty batch. The number of physics steps per call can change. Use simulation time for trajectories. Keep slow inference off the socket thread and reject stale results. The host validates targets and can end the session on a bad command.
+
+A standalone native policy implements `pr::Policy::sample` and is installed with `cell.algorithm(pr::Mode::Direct, &policy)`. The owner keeps the instance alive while selected. The [lift example](../core/include/picorobot/policy.hpp) selects by size, proximity and reachable poses. It never attaches an object to a gripper.
 
 ## Add a robot
 
-A pack is a versioned description in metres and radians. Copy a JSON file under [packs](../packs). Assign a unique lower-case id matching its filename. Select an existing mechanism, set dimensions, shoulder locations, homes and physical joint limits, then run the generator.
+Each version 3 pack describes one or two fixed-base serial chains, each with 1–7 hinge or slide axes. Its node graph can also carry passive geometry. The two jaw strokes are mapped to the display linkage. Other end effectors, flexible links, locomotion or balance will require explicit new state definitions and fixtures.
+
+1. Confirm rights to distribute the source and derived geometry. Pin upstream revisions, paths, digests and notices. See [sources.lock.json](../tools/robots/sources.lock.json).
+2. Add a profile in [profiles.py](../tools/robots/profiles.py). Use the importer for the specific URDF or MJCF conventions, verify meshes in metres and set the mounting transform at the station. Select the controlled chains, TCP frame, order, limits, neutral seeds, inertial properties and actuator limits. Preserve all link names and their parent ordering in the import step.
+3. Produce `packs/<id>.json` and `assets/robots/<id>.prmesh`. The validator checks the mesh digest, chain dimensions, motion slots and finite transforms. A model with the same letter case or punctuation-normalized C++ symbol as another pack must have a distinct ID.
+4. Rebuild the catalogues, native extension and physics descriptions. Check forward/inverse consistency, the grip pad frames, home reach, collisions and an actual lift on both backends before enabling a new pack.
 
 ```sh
+python -m pip install -e '.[newton,test,importer]'
+python -m tools.robots.fetch build/descriptions
+python -m tools.robots.fetch build/descriptions --check
+python -m tools.robots.build build/descriptions
 python tools/catalog.py
-python tools/catalog.py --check
-cmake --build build
-ctest --test-dir build --output-on-failure
-python -m pytest
+python tools/scenes.py
+python -m pip install -e .
+python tools/native/models.py
+tools/verify.sh
 ```
 
-Commit the source pack and both generated catalogues. Rebuild the viewer and reinstall the host package. A canonical JSON digest guards against loading different pack revisions. Its first 24 hexadecimal characters identify a revision. The digest provides compatibility checking, not authentication.
+To build the headset package follow [Build](build.md). Any change to the pack fingerprint must reach both endpoints. Keep the original robot-specific licence with the derived geometry.
 
-| Mechanism | Joint coordinates in order |
-| --- | --- |
-| articulated | base yaw about +Z, shoulder, elbow and wrist about local +X, compensated yaw about local +Z, then two inward finger slides |
-| cartesian | X, Y, Z at the tool centre, then two inward finger slides |
+## Add a scene or shared asset
 
-The current workcell supports one or two vertical parallel grippers. The second arm is independently selectable. Every actuator target passes bench and joint checks. Mechanical classes, joint order, tool reach, limits, finger geometry and visual geometry must agree. Never relabel an educational model as a vendor robot. For a different topology implement kinematics, the host model factory, drawing and the state codec together with cross-endpoint fixtures. A URDF by itself does not specify the application semantics.
+The [independent workshop fixture](../tests/test_extensions.py) defines a separate library, free case, hinged cover and station. It exercises two compilers, both layout checks and local model generation without importing the home generator. For a rendered pack also supply the meshes and maps described in [Authoring](authoring.md).
 
-## Add an algorithm
+1. Create `assets/<library>.json` with an ID, version, licence and named assets. Each asset has labels, mass, friction, dimensions and optional compound colliders. A collision `size` is the full width, depth and height. Compound parts use local centres. Set `compound` to replace the envelope collider with the parts, or leave it unset to add parts to the main shape.
+2. Create `scenes/<id>/scene.json` and `collision.json`. A scene has 1–24 named views, 1–48 instances and 1–768 static collision shapes. Use a local Z-up station origin. Each view defines an eye pose, rectangular worktop and optionally a floor zone. Keep area and object IDs stable.
+3. Reference each `library/asset` by ID. Use `xy` in station coordinates for `free`, and a 3D `position` for `fixed`, `hinge`, `slide` or `ball`. Instance yaw and view yaw are authored in degrees. Collider angles and joint limits use radians or metres. For sprung motion set stiffness and damping. The ball joint accepts an axis for its scalar UI control.
+4. Compile with `python tools/scenes.py`. Re-export the visual bindings in the same instance order, regenerate motion models, reinstall the companion and rebuild the app. Adding an unrelated scene leaves the fingerprints of existing scenes unchanged.
 
-The selector offers a time-based pick-and-place, direct user targets, and lateral alignment. A fourth mode appears when the host operator supplies an external algorithm. Try the bundled example from the repository root.
+Layouts only move free bodies. A book stays on a worktop, a stool on an eligible floor patch. Editing checks bounding extents, nearby objects and fixed obstacles. Running dynamics use the detailed solver colliders. A conservative edit rejection can occur near a curved or hollow shape.
 
-```sh
-PYTHONPATH=examples/policy pico-robot serve --usb --warmup all --policy scan:create
-```
+## Replace an input or physics backend
 
-In the headset select the USB simulator, wait for a connection and cycle the policy to **Host policy**. The first arm follows a low-speed scanning path. The factory receives a pack and returns a policy implementing `sample(state, requested, arm)`. The output is one immutable Target per arm. See [scan.py](../examples/policy/scan.py). The host applies reachability, rate and torque limits. The policy must finish within the control budget. CPU-heavy inference should run outside the control loop and publish bounded, fresh targets.
+An input adapter fills a `pr::Observation` using the session origin, tracking validity, poses and activation state. The interactor handles menu hits, pinch hysteresis, active-side capture, loss and release. Drop a missing sample immediately. Keep the original source distinguishable from controller emulation. A body extension must be optional and gated by runtime support, calibration and the user's selection.
 
-The Python operator explicitly loads an installed module using `module:factory`. This executes trusted local Python code with the operator's permissions. No network message may select or import modules. Local policies implement the C++ Policy interface in [policy.hpp](../core/include/picorobot/policy.hpp).
+Use `--backend package.module:create` with a factory taking `(pack, scene)`. Return a [Backend](../host/pico_robot/model.py) supporting `reset(layout)`, `step(goals, action)` and `read()`. The service caches one backend per robot and scene. Always reset internal velocities, contact state and time on rebind. Each call to `step` advances exactly 0.002 seconds. Preserve all object poses, joint order, reported pad forces and step counters. On the headset supply a `pr::Physics` instance to `Workcell::begin`. Rendering and controls depend only on the returned state.
 
-## Replace simulation
+## Real robots
 
-On the headset pass a Physics implementation to Workcell. For the host, use `--backend package.module:factory`. Its factory accepts a pack and returns an isolated world implementing [Backend](../host/pico_robot/model.py). Preserve the fixed 2 ms interval and the order of each arm's coordinates. Provide a new state after every integration. Simulation reset creates a fresh state. Diagnostics may report native forces and step-level data.
-
-Physical robot drivers are outside this protocol. A future hardware gateway needs an independently authorised command path, hardware-side limits, explicit enable, reference calibration, stop behaviour and validation against that specific robot. Do not connect a simulated reset, playback, or policy output directly to hardware.
+No physical actuator commands exist in this release. Keep a future hardware gateway separate from the simulation server. It can reuse model IDs, frames and goal types after validating calibration and joint mapping on that hardware. It needs a hardware enable, independent limits, stop and fault handling. A simulation reset, saved layout or example policy must never translate to a physical move.

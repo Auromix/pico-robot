@@ -1,273 +1,243 @@
-"""Loopback-only, single-client simulation service. Use adb reverse for the USB hop."""
+"""Version 3 loopback transport. One scene owner, no wall clock integration."""
 
 from __future__ import annotations
 
 import importlib
-import json
 import logging
 import math
-import re
 import socket
 import time
-from pathlib import Path
 
-from .model import CATALOG, DT, Target, demo, home, ik
+from .model import (
+    CATALOG,
+    WORLDS,
+    BodyInput,
+    Input,
+    Interaction,
+    JointTarget,
+    Target,
+    ik,
+    normal,
+    placed,
+)
 
 PORT = 49371
-DEADLINE = 0.20
-IDLE_TIMEOUT = 1.0
-MAX_LINE = 1024
-PROTOCOL = "PR1"
+VERSION = "PR3"
+LIMIT = 16384
+MAX_STEPS = 25
+LEASE = 0.25
+BACKEND = "pico_robot.newton_backend:NewtonWorld"
 LOG = logging.getLogger("pico-robot")
 
 
 def factory(spec):
-    """Load only an operator-selected installed module. Never take code paths from the peer."""
-    module, sep, attr = spec.partition(":")
-    if not sep or not all(word.isidentifier() for word in module.split(".") + [attr]):
-        raise ValueError("Use installed.module:factory")
-    return getattr(importlib.import_module(module), attr)
+    module, name = spec.split(":", 1)
+    return getattr(importlib.import_module(module), name)
 
 
 def receive(reader):
-    raw = reader.readline(MAX_LINE + 1)
-    if not raw:
-        raise EOFError()
-    if len(raw) > MAX_LINE or not raw.endswith(b"\n"):
-        raise ValueError("frame length")
-    fields = raw.decode("ascii").split()
-    if len(fields) < 3 or fields[0] != PROTOCOL:
-        raise ValueError("protocol version")
-    return fields
+    line = reader.readline(LIMIT + 1)
+    if not line:
+        raise EOFError
+    if len(line) > LIMIT or not line.endswith(b"\n") or not line[:-1].decode("ascii").isprintable():
+        raise ValueError("framing")
+    fields = line[:-1].decode("ascii").split(" ")
+    if fields[0] != VERSION or len(fields) < 2 or "" in fields:
+        raise ValueError("version")
+    return fields[1:]
 
 
 def send(stream, *values):
-    frame = (" ".join(map(str, (PROTOCOL, *values))) + "\n").encode("ascii")
-    if len(frame) > MAX_LINE:
-        raise ValueError("snapshot length")
-    stream.sendall(frame)
-
-
-def floats(values):
-    if not all(math.isfinite(x) for x in values):
-        raise ValueError("invalid state")
-    return [format(x, ".9g") for x in values]
+    out = (VERSION + " " + " ".join(map(str, values)) + "\n").encode("ascii")
+    if len(out) > LIMIT:
+        raise ValueError("message too long")
+    stream.sendall(out)
 
 
 def snapshot(stream, epoch, seq, state):
-    values = [*state.cube, *state.velocity]
-    for q, contacts in zip(state.joints, state.normals, strict=True):
-        values.extend((*q, *contacts))
-    send(stream, "S", epoch, seq, state.step, int(state.grounded), *floats(values))
+    row = []
+    for arm, pads in zip(state.joints, state.normals, strict=True):
+        row.extend((*arm, *pads))
+    for obj in state.objects:
+        row.extend((*obj.pose, obj.value))
+    if not all(math.isfinite(v) for v in row):
+        raise ValueError("non-finite state")
+    send(stream, "S", epoch, seq, state.step, *(format(v, ".9g") for v in row))
 
 
-def check(pack, targets):
-    if len(targets) != len(pack["home_m"]):
-        raise ValueError("arm count")
-    for i, t in enumerate(targets):
-        ik(pack, i, t)
+class Tokens:
+    def __init__(self, fields):
+        self.fields = fields
+        self.i = 0
+
+    def word(self):
+        if self.i >= len(self.fields):
+            raise ValueError("missing field")
+        self.i += 1
+        return self.fields[self.i - 1]
+
+    def number(self, limit):
+        t = self.word()
+        if not 1 <= len(t) <= 18 or not t.isdecimal() or int(t) > limit:
+            raise ValueError("integer range")
+        return int(t)
+
+    def real(self):
+        t = self.word()
+        if len(t) > 32 or not all(c in "0123456789.eE+-" for c in t):
+            raise ValueError("invalid number")
+        x = float(t)
+        if not math.isfinite(x) or abs(x) > 10000:
+            raise ValueError("invalid number")
+        return x
+
+    def pose(self):
+        p = tuple(self.real() for _ in range(7))
+        if not normal(p[3:]):
+            raise ValueError("invalid pose")
+        return p
+
+    def end(self):
+        if self.i != len(self.fields):
+            raise ValueError("trailing data")
+
+
+def parse_bind(fields):
+    row = Tokens(fields)
+    if row.word() != "B":
+        raise ValueError("bind")
+    epoch = row.number(10**18 - 1)
+    pack = CATALOG.get(row.word())
+    fingerprint = row.word()
+    scene = WORLDS.get(row.word())
+    world_hash = row.word()
+    if (
+        not epoch
+        or not pack
+        or pack["fingerprint"] != fingerprint
+        or not scene
+        or scene["fingerprint"] != world_hash
+    ):
+        raise ValueError("mismatch")
+    changes = {}
+    for _ in range(row.number(len(scene["instances"]))):
+        obj = scene["instances"][row.number(len(scene["instances"]) - 1)]
+        if obj["id"] in changes:
+            raise ValueError("duplicate instance")
+        changes[obj["id"]] = row.pose()
+    row.end()
+    return epoch, pack, scene, placed(scene, changes)
 
 
 class Session:
-    def __init__(self, pack, world, plugin=None, recorder=None):
-        self.pack = pack
-        self.world = world
-        self.plugin = plugin
-        self.record = recorder
+    def __init__(self, epoch, pack, scene, backend, policy=None):
+        self.epoch, self.pack, self.scene, self.backend, self.policy = (
+            epoch,
+            pack,
+            scene,
+            backend,
+            policy,
+        )
         self.seq = 0
-        self.clock = None
-        self.rest = 0.0
-        self.step_count = 0
-        self.play = False
-        self.mode = 0
-        self.arm = 0
-        self.targets = home(pack)
-        self.requested = self.targets
-        self.enabled = False
-        self.unlock = False
+        self.step = 0
 
-    def advance(self, now):
-        if self.clock is None:
-            self.clock = now
-        dt = now - self.clock
-        if not 0 <= dt <= IDLE_TIMEOUT or (dt > DEADLINE and self.enabled):
-            raise TimeoutError("command expired")
-        if dt > DEADLINE:
-            # Nothing may be integrated across a missed lease. Only passive
-            # monitoring and the built-in demonstration can survive a short pause.
-            if self.mode != 0 and self.play:
-                raise TimeoutError("expired interactive session")
-            self.rest = 0
-            dt = 0
-        self.clock = now
-        if not self.play:
-            return
-        # Bound catch-up work after a scheduling stall. Physics keeps a fixed dt,
-        # so under sustained load simulation time advances more slowly.
-        self.rest += min(dt, 0.024)
-        while self.rest + 1e-10 >= DT:
-            if self.mode == 0:
-                desired = demo(self.pack, self.step_count * DT)
-            elif self.mode == 3:
-                desired = tuple(self.plugin.sample(self.world.read(), self.requested, self.arm))
-                check(self.pack, desired)
-            else:
-                desired = self.requested
-            bounded = []
-            for prev, target in zip(self.targets, desired, strict=True):
-                delta = (target.x - prev.x, target.y - prev.y, target.z - prev.z)
-                scale = min(1, 0.36 * DT / max(math.hypot(*delta), 1e-12))
-                grip = prev.close + min(0.01, max(-0.01, target.close - prev.close))
-                bounded.append(
-                    Target(
-                        prev.x + scale * delta[0],
-                        prev.y + scale * delta[1],
-                        prev.z + scale * delta[2],
-                        grip,
-                    )
-                )
-            self.targets = tuple(bounded)
-            self.world.step(self.targets)
-            self.step_count += 1
-            if self.record:
-                self.record.step(self)
-            self.rest -= DT
+    def checked(self, goals):
+        if not isinstance(goals, tuple) or len(goals) != len(self.pack["chains"]):
+            raise ValueError("arm count")
+        for i, goal in enumerate(goals):
+            ik(self.pack, i, goal)
+        return goals
 
-    def command(self, fields, epoch, now):
-        n = len(self.targets)
-        if len(fields) != 8 + 4 * n or fields[1:3] != ["C", epoch]:
-            raise ValueError("epoch or count")
-        seq, mode, arm, play, enabled = map(int, fields[3:8])
-        if seq != self.seq + 1 or seq >= 2**53:
+    def command(self, fields):
+        row = Tokens(fields)
+        if (
+            row.word() != "C"
+            or row.number(10**18 - 1) != self.epoch
+            or row.number(10**18 - 1) != self.seq + 1
+        ):
             raise ValueError("sequence")
-        if mode not in (0, 1, 2, 3) or (mode == 3 and not self.plugin) or not 0 <= arm < n:
-            raise ValueError("mode")
-        if play not in (0, 1) or enabled not in (0, 1) or (enabled and not play):
-            raise ValueError("flags")
-        targets = tuple(Target(*map(float, fields[k : k + 4])) for k in range(8, len(fields), 4))
-        check(self.pack, targets)
-        # Advance the interval covered by the previous sample, never integrate a missing interval.
-        self.advance(now)
-        if mode != self.mode or arm != self.arm or not play:
-            self.unlock = False
-        if not enabled:
-            self.unlock = True
-        if enabled and not self.unlock:
-            raise ValueError("release clutch before enabling")
-        self.mode, self.arm, self.seq, self.play, self.enabled = (
-            mode,
-            arm,
-            seq,
-            bool(play),
-            bool(enabled),
+        steps = row.number(MAX_STEPS)
+        arm = row.number(len(self.pack["chains"]) - 1)
+        policy = row.number(1)
+        if policy and self.policy is None:
+            raise ValueError("policy not installed")
+        mask = row.number(7)
+        body = BodyInput(*(row.pose() if mask & (1 << i) else None for i in range(3)))
+        targets = []
+        for chain in self.pack["chains"]:
+            tag = row.word()
+            close = row.real()
+            if tag == "J":
+                targets.append(JointTarget(tuple(row.real() for _ in chain["joints"]), close))
+            elif tag == "T":
+                pose = row.pose()
+                targets.append(Target(*pose[:3], close, pose[3:]))
+            else:
+                raise ValueError("target kind")
+        action = Interaction(
+            row.number(len(self.scene["instances"])) - 1,
+            row.real(),
+            tuple(row.real() for _ in range(3)),
         )
-        if enabled and mode in (1, 2):
-            self.requested = tuple(
-                targets[i] if i == arm else t for i, t in enumerate(self.targets)
-            )
-        else:
-            self.requested = self.targets
-        if self.record:
-            self.record.command(self, fields, now)
-        return self.world.read()
-
-
-class Recorder:
-    def __init__(self, directory, epoch, pack, backend, policy):
-        path = Path(directory)
-        path.mkdir(parents=True, exist_ok=True)
-        self.file = (path / f"host-{time.time_ns()}.jsonl").open("x", encoding="utf-8")
-        self.write("bind", epoch=epoch, pack=pack, backend=backend, policy=policy, dt=DT, version=1)
-
-    def write(self, event, **values):
-        self.file.write(
-            json.dumps(dict(event=event, **values), allow_nan=False, separators=(",", ":")) + "\n"
-        )
-
-    def command(self, session, fields, now):
-        self.write("command", seq=session.seq, received_ns=round(now * 1e9), fields=fields)
-
-    def step(self, session):
-        world = session.world
-        state = world.read()
-        self.write(
-            "step",
-            seq=session.seq,
-            step=state.step,
-            joints=state.joints,
-            normals_N=state.normals,
-            cube=state.cube,
-            velocity=state.velocity,
-            grounded=state.grounded,
-            targets=[[t.x, t.y, t.z, t.close] for t in session.targets],
-            **(world.diagnostics() if hasattr(world, "diagnostics") else {}),
-        )
-
-    def close(self):
-        self.file.close()
+        row.end()
+        if not action.valid(self.scene):
+            raise ValueError("invalid object command")
+        goals = self.checked(tuple(targets))
+        # One bounded policy invocation per advance. Zero-step polls are pure reads.
+        if steps and policy:
+            goals = self.checked(self.policy.sample(self.backend.read(), Input(goals, arm, body)))
+        for _ in range(steps):
+            self.backend.step(goals, action)
+        snapshot = self.backend.read()
+        if snapshot.step != self.step + steps:
+            raise ValueError("unexpected backend time")
+        self.seq += 1
+        self.step += steps
+        return snapshot
 
 
 class Service:
-    def __init__(self, backend="pico_robot.newton_backend:NewtonBench", policy=None, record=None):
+    def __init__(self, backend=BACKEND, policy=None):
         self.backend = backend
-        self.policy = policy
-        self.folder = record
+        self.make = factory(backend) if isinstance(backend, str) else backend
+        self.algorithm = factory(policy) if isinstance(policy, str) else policy
         self.worlds = {}
-        self.make = factory(backend)
-        self.algorithm = factory(policy) if policy else None
 
-    def load(self, key):
-        if key not in self.worlds:
-            self.worlds[key] = self.make(CATALOG[key])
-        self.worlds[key].reset()
-        return self.worlds[key]
+    def load(self, key, scene_id=None, layout=None):
+        if scene_id is None:
+            scene_id = next(iter(WORLDS))
+        k = key, scene_id
+        if k not in self.worlds:
+            self.worlds[k] = self.make(CATALOG[key], WORLDS[scene_id])
+        self.worlds[k].reset(layout)
+        return self.worlds[k]
 
     def handle(self, stream):
-        stream.settimeout(4)
-        with stream.makefile("rb") as f:
-            fields = receive(f)
-            if len(fields) != 5 or fields[1] != "B":
-                raise ValueError("bind")
-            epoch, key, digest = fields[2:]
-            if not re.fullmatch("[1-9][0-9]{0,17}", epoch):
-                raise ValueError("epoch")
-            if key not in CATALOG or digest != CATALOG[key]["fingerprint"]:
-                raise ValueError("robot_packs_differ")
-            pack = CATALOG[key]
-            LOG.info("Opening %s simulator", key)
-            world = self.load(key)
-            plugin = self.algorithm(pack) if self.algorithm else None
-            recorder = (
-                Recorder(self.folder, epoch, pack, self.backend, self.policy)
-                if self.folder
-                else None
+        stream.settimeout(5)
+        with stream.makefile("rb") as reader:
+            epoch, pack, scene, layout = parse_bind(receive(reader))
+            LOG.info("Opening %s in %s", pack["id"], scene["id"])
+            backend = self.load(pack["id"], scene["id"], layout)
+            session = Session(
+                epoch, pack, scene, backend, self.algorithm(pack, scene) if self.algorithm else None
             )
-            try:
-                session = Session(pack, world, plugin, recorder)
-                send(
-                    stream,
-                    "A",
-                    epoch,
-                    key,
-                    digest,
-                    int(bool(plugin)),
-                    int(self.backend == "pico_robot.newton_backend:NewtonBench"),
-                )
-                stream.settimeout(IDLE_TIMEOUT)
-                while True:
-                    fields = receive(f)
-                    start = time.monotonic()
-                    state = session.command(fields, epoch, start)
-                    cost = time.monotonic() - start
-                    if cost > 0.055:
-                        LOG.warning("Slow frame %.1f ms", cost * 1000)
-                    if cost > DEADLINE and session.mode != 0:
-                        raise TimeoutError("expired interactive calculation")
-                    snapshot(stream, epoch, session.seq, state)
-            finally:
-                if recorder:
-                    recorder.close()
-                LOG.info("Simulator stopped")
+            send(
+                stream,
+                "A",
+                epoch,
+                pack["fingerprint"],
+                scene["fingerprint"],
+                int(self.algorithm is not None),
+                int(self.backend == BACKEND),
+            )
+            stream.settimeout(2.0)
+            while True:
+                fields = receive(reader)
+                start = time.monotonic()
+                result = session.command(fields)
+                if time.monotonic() - start > LEASE:
+                    raise TimeoutError("advance exceeded deadline")
+                snapshot(stream, epoch, session.seq, result)
 
     def serve(self, port=PORT):
         with socket.create_server(("127.0.0.1", port), backlog=1) as server:
@@ -278,15 +248,14 @@ class Service:
                     client.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                     try:
                         self.handle(client)
-                    except (EOFError, OSError) as e:
-                        LOG.info("Client disconnected %s", e)
-                    except Exception as e:
-                        LOG.warning("World stopped %s", e)
+                    except TimeoutError:
+                        LOG.warning("Simulator stopped at the connection or advance deadline")
+                    except (EOFError, OSError):
+                        LOG.info("Simulator detached")
+                    # A plugin failure ends its session. It must not shut down the listener.
+                    except Exception as exc:  # noqa: BLE001
+                        LOG.warning("Simulator halted (%s)", type(exc).__name__)
                         try:
-                            send(
-                                client,
-                                "E",
-                                "pack" if str(e) == "robot_packs_differ" else "rejected",
-                            )
+                            send(client, "E", "mismatch" if str(exc) == "mismatch" else "rejected")
                         except OSError:
                             pass

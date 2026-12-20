@@ -1,0 +1,23 @@
+PICO Robot / Auromix contributors / 2026
+Simulation assets, adapted from the following open robot descriptions and visual models.
+
+Galbot G1, One Golf
+https://github.com/GalaxyGeneralRobotics/galbot_one_golf_description/tree/b311f5ca1acf506e9b7026397e2c74fb2db11df6
+See Galbot-One-Golf-Apache-2.0.txt.
+
+Unitree G1, 29 DoF mode 15 with DEX1-1
+https://github.com/unitreerobotics/unitree_ros/tree/37e8cf528f1e2bded0cd615b63b7b66b6881b3cc/robots/g1_description
+See Unitree-G1-BSD-3-Clause.txt.
+
+Franka Emika Panda
+https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda
+See Franka-Panda-Apache-2.0.txt.
+
+Adaptations include a fixed workbench mounting, selected arm chains, fixed postures,
+finger and tool calibration for this scene, simplified contact surfaces, material
+colours, decimation, quantisation and conversion to a per-link geometry format.
+The simulation, gains and exercises are independent of the robot manufacturers.
+
+Surface finish, per-vertex ambient occlusion and the approximated G1
+visor, light guide and sensor housings are display-only adaptations.
+Project and complete notices at https://github.com/Auromix/pico-robot

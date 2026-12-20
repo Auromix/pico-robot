@@ -1,0 +1,5 @@
+recursive-include core/include *.hpp
+include host/native/kinematics.cpp
+include LICENSE NOTICE.md
+include README.zh-CN.md
+prune tests

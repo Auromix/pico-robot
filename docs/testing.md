@@ -1,18 +1,87 @@
-# Verification
+# Verification and acceptance
 
-Run the C++ and Python tests in [Build](build.md). The default C++ suite covers forward/inverse kinematics, contact and open-jaw controls, manual incremental transfer, clutch loss, replay isolation, gaze dwell, button hit regions, finite geometry and malformed frames. Python covers protocol, leases, limits, logging and Newton integration. The Newton tests require the newton extra. A skipped solver suite is not a physics pass.
+Test the exact source tag and signed APK together. A run on a different computer or a previous APK does not qualify a headset build.
 
-For live protocol testing start `pico-robot serve --warmup all` and run `build/live_client` in a second terminal. It uses the headset's C++ connection class. Test snapshots against the same criteria as the viewer.
+## Evidence for the 0.3 candidate
 
-On a developer headset install a debug build and use the following scenarios separately. Each command launches a test. Wait for completion in the application log before starting the next one.
+| Layer | Coverage | Remaining checks |
+| --- | --- | --- |
+| Authoring | Blender 4.5.14 LTS verified a portable master with 501 mesh sections, 494,726 triangles and 46 packed images. The largest absolute height offset between the bottom of a free model and its nominal support was 0.09 mm. | Inspect near-field details in both eyes at native resolution. The number measures geometry alignment only. |
+| Shared C++ | Kinematics, local MuJoCo, layout, gesture logic, panel navigation, contact projection, invalid packets and disconnects are exercised by native tests. | Verify the runtime tracking inputs on hardware. |
+| Python and Newton | Three teaching rigs, arm and tool commands, contacts, saved layouts, all 11 mechanisms and per-session policy selection. | Timings depend on the CPU, Warp cache and load. |
+| Mac | Unreal Engine 5.8.4, Apple silicon. Desktop and mobile-preview rendering are separate checks. README images come from the desktop gallery. | Headset graphics, comfort and tracking require a wearer. |
+| Android | ARM64 native tests on an API 36 emulator. Companion checks use a reverse TCP tunnel. | A virtual phone lacks the PICO compositor and tracking runtime. |
+| PICO Space Pro | An earlier development APK opened an OpenXR session and returned head poses on B3110, Android 16, OS 6.3.3. The runtime advertised hand and body tracking. Hand data were empty with a permission diagnostic. | The candidate adds a permission request. Installation of this build, real hand joints, controllers, optional trackers, USB and sustained headset rendering still need a connected headset. |
+
+The local reference run completed five C++ tests and the Python suites with Newton installed. Both Unreal runs integrated actual contact dynamics. The Android rows use the native harness on the emulator, independently of its display. Peak heights below are relative to the initial position and rounded to 0.1 mm.
+
+| Run | Franka Panda | Galbot G1 | Unitree G1 |
+| --- | ---: | ---: | ---: |
+| Mac Unreal · local | 142.7 mm | 142.3 mm | 142.5 mm |
+| Mac Unreal · Newton | 142.7 mm | 142.3 mm | 142.4 mm |
+| Android ARM64 · local | 142.2 mm | 141.6 mm | 142.3 mm |
+| Android ARM64 · Newton on Mac | 142.5 mm | 141.7 mm | 142.4 mm |
+
+Frame timing affects command batching, so peak heights can vary slightly between runs. These measurements describe the demo trajectory and do not quantify calibration or real robot accuracy.
+
+## Repeatable automated checks
+
+Install the dependencies in [Build](build.md). Run `tools/verify.sh` with port 49371 available. This checks generated catalogues, regenerates MJCF, compiles native tests, runs pytest and starts a companion just long enough to exercise the real C++ client. Use a Python environment with the `newton` extra and check for skipped suites. The [Ubuntu workflow](../.github/workflows/verify.yml) runs this path on Ubuntu 24.04.
+
+- Compare arm positions and orientations, check reachable and invalid goals and move each gripper. A lift requires opposing contact forces. Opening the gripper must release the object again.
+- Move all sliding, hinge, spring and ball mechanisms. Sweep 61 positions per mechanism per robot and inspect contact depths. Check free-body settling separately.
+- Validate library references, duplicate IDs, shape dimensions, unsupported placements, static intersections, cancel, undo, redo and saved layout compatibility.
+- Test missing input, lost capture, menu access, malformed frames, wrong revisions, slow responses and expired sessions. Run the example host policy through the same wire client.
+
+## Unreal offscreen on Mac
+
+After building `editor` and `assets`, run the following from a terminal with `UE_ROOT` set. The desktop app accepts these developer flags. They are compiled out of the signed Shipping app.
 
 ```sh
-adb -d shell am start -S -n org.auromix.picorobot/.RobotActivity --es scenario gallery
-adb -d shell am start -S -n org.auromix.picorobot/.RobotActivity --es scenario usb
-adb -d shell am start -S -n org.auromix.picorobot/.RobotActivity --es scenario eye
-adb -d logcat -d -v raw -s PicoRobot:I '*:S'
+editor="$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+project="$PWD/unreal/PicoRobot.uproject"
+"$editor" "$project" -game -NoHMD -NoSound -unattended -stdout \
+    -nullrhi -PicoSmoke -ExecCmds="t.MaxFPS 90"
+"$editor" "$project" -game -NoHMD -NoSound -unattended -stdout \
+    -RenderOffscreen -windowed -ForceRes -ResX=1440 -ResY=882 \
+    -PicoGallery -ExecCmds="t.MaxFPS 60"
 ```
 
-Gallery renders fixed-camera images in the app's own GPU framebuffer and runs the local solver. USB needs the running host with the reverse tunnel. It checks transfer and playback on the device. Eye captures one virtual left-eye image in an active immersive session. None of these captures room imagery. Debug outputs are in the app files folder. Build a release APK for normal operation.
+For host verification, start `pico-robot serve --warmup all` in a second terminal. Add `-PicoUSB` to the first command. Each robot must print `PICO_ROBOT_SMOKE` with `pass=1`. The linked run must report `newton=1`. The development smoke test checks a peak lift above 107 mm and a completed trajectory. This is a developer regression check. The app has no task-scoring feature.
 
-For wearer acceptance, run a full manual transfer using the side grip and trigger, repeat with the alternate hand, test controller loss while moving, pause, lift the headset and resume. Check pinch selection and head dwell separately. Record a short consented trial, inspect validity flags and confirm playback stays isolated. Verify that losing the host freezes motion, then reconnect and require a fresh command. Offscreen checks and automated trajectories do not establish comfort, sustained refresh, or wearer tracking quality.
+`-PicoGallery` renders lifts and inspection cameras in `unreal/Saved/Screenshots/MacEditor`. Use `-PicoViews -PicoFrames=welcome+salon+coffee+rangefinder` to render just these four views. Check the menu, skyline, seams, labels, colour, object contacts and orientation. Avoid publishing a first frame with unfinished shaders.
+
+For a single-view Metal preview of mobile shaders add the following launch options. They apply only to this process. The headset uses multiview, hardware sRGB encoding and 4× MSAA.
+
+```sh
+-FeatureLevelES31 "-ini:Engine:[/Script/Engine.RendererSettings]:r.Mobile.UseHWsRGBEncoding=False,[/Script/Engine.RendererSettings]:r.Mobile.AntiAliasing=0,[/Script/Engine.RendererSettings]:r.MSAACount=1,[/Script/Engine.RendererSettings]:vr.MobileMultiView=False,[/Script/Engine.RendererSettings]:vr.InstancedStereo=False"
+```
+
+## Android ARM64 checks
+
+After preparing the Android native dependencies and motion models, select a specific authorized device. These tests execute standalone binaries from a temporary directory and remove it afterwards. They do not start the installed app.
+
+```sh
+adb devices -l
+python tools/native/test_android.py --serial "$SERIAL"
+```
+
+To include Newton, run the service in a separate terminal and add a reverse tunnel on the chosen device. Remove the rule created for this test when done.
+
+```sh
+adb -s "$SERIAL" reverse tcp:49371 tcp:49371
+python tools/native/test_android.py --serial "$SERIAL" --skip-build --linked
+adb -s "$SERIAL" reverse --remove tcp:49371
+```
+
+Verify signed artifacts with `python unreal/Tools/verify_apk.py dist/pico-robot.apk`. Rebuild after modifying assets, source, bindings or keys.
+
+## Headset release gate
+
+1. Install the candidate on an authorized headset and start from the launcher. Confirm correct stereo in both eyes, room scale, floor height, text legibility and a paused start. Resume after removing and replacing the headset. Stale movements must be cancelled.
+2. Begin with controllers asleep. Allow hand tracking and verify the input status in **Control**. Use one hand for selection, dragging and menu recall. Switch sides. Lose tracking while dragging and make sure reacquisition needs a new pinch. Deny the permission separately and confirm the controller path remains usable.
+3. Switch between the available robots and arms. Move a joint, command a Cartesian offset, change orientation and operate the gripper. Run the lift and release for each robot. Observe whether the tea tin stays upright after release.
+4. Visit every named area. Move and rotate a book, try an invalid placement, undo, redo, save and relaunch. Cancel a second edit and confirm the saved layout survives. Check a hinged door, drawer, spring button and ball lamp.
+5. Test grip and trigger with each controller. When supported, calibrate the optional body trackers, enable body input and verify each pose independently. Disconnect a tracker and confirm the policy receives absence for that sample.
+6. With both Mac and Ubuntu companions, check direct control, a host algorithm, 2 ms single stepping, pause and cable removal during motion. Reconnect explicitly. No stale commands should resume.
+7. Measure sustained frame timing, missed presents, thermals and memory in the furnished room, while operating each robot and with the menu visible. Save aggregate results with the headset OS, rendering settings and exact release version. A preview or a short head-pose counter is insufficient.

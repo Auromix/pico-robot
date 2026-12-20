@@ -1,42 +1,108 @@
-"""A contact test, with an open-jaw control, on every shipped mechanism."""
+"""Headless mechanisms and contact tests. No recording, scoring, simulation shortcuts or hardware."""
 
 import math
 
 import pytest
-from pico_robot.model import CATALOG, DT, GOAL, START, demo
 
 pytest.importorskip("newton")
-from pico_robot.newton_backend import NewtonBench
+from pico_robot.model import CATALOG, WORLDS, Interaction, JointTarget, Target, fk, home, ik
+from pico_robot.newton_backend import NewtonWorld
+
+SCENE = WORLDS["cloud_home"]
 
 
-@pytest.mark.parametrize("key", CATALOG)
-def test_transfer(key):
-    pack = CATALOG[key]
-    sim = NewtonBench(pack)
-    for grasp in [True, False]:
-        sim.reset()
-        hold = []
-        settled = []
-        for k in range(6250):
-            sim.step(demo(pack, k * DT, grasp))
-            if k % 10 != 9:
-                continue
-            s = sim.read()
-            assert all(math.isfinite(v) for arr in (*s.joints, s.cube, s.velocity) for v in arr)
-            assert len(s.joints) == len(pack["home_m"])
-            if 1800 <= s.step <= 3300:
-                hold.append(s)
-            if s.step >= 5650:
-                settled.append(s)
-        if grasp:
-            assert all(
-                min(s.normals[0]) > 0.1 and s.cube[2] > 0.125 and not s.grounded for s in hold
-            )
-            assert max(s.cube[2] for s in hold) - min(s.cube[2] for s in hold) < 0.002
-            assert all(
-                math.dist(s.cube[:3], GOAL) < 0.01 and s.grounded and max(s.normals[0]) < 0.01
-                for s in settled
-            )
-        else:
-            assert all(s.grounded and math.dist(s.cube[:3], START) < 0.002 for s in hold + settled)
-        assert len(hold) == 151 and len(settled) > 50
+@pytest.fixture(scope="module", params=CATALOG)
+def env(request):
+    return NewtonWorld(CATALOG[request.param], SCENE)
+
+
+def ramp(x):
+    x = max(0, min(1, x))
+    return x * x * (3 - 2 * x)
+
+
+def test_resting_assets(env):
+    env.reset()
+    goals = home(env.pack)
+    for _ in range(640):
+        env.step(goals)
+    snapshot = env.read()
+    for item, body in zip(SCENE["instances"], snapshot.objects, strict=True):
+        if item["motion"] != "free":
+            continue
+        drift = math.dist(body.pose[:3], item["position"])
+        assert drift < 0.009, (item["id"], drift)
+        alignment = sum(q * p for q, p in zip(item["rotation"], body.pose[3:], strict=True))
+        assert abs(alignment) > 0.9995, (item["id"], alignment)
+
+
+def test_reference_grasp(env):
+    env.reset()
+    targets = list(home(env.pack))
+    # A true bilateral contact must sustain the object against gravity.
+    for k in range(1950):
+        z = 0.228 - 0.2 * ramp(k / 760) + 0.143 * ramp((k - 1210) / 610)
+        targets[0] = Target(-0.14, -0.08, z, ramp((k - 775) / 335))
+        env.step(tuple(targets))
+    s = env.read()
+    print(env.pack["id"], "lift", s.body("tea").pose[2] - 0.025, "normals", s.normals)
+    assert s.body("tea").pose[2] > 0.15
+    assert min(s.normals[0]) > 0
+    targets[0] = Target(-0.14, -0.08, 0.171)
+    for _ in range(480):
+        env.step(tuple(targets))
+    assert env.read().body("tea").pose[2] == pytest.approx(0.025, abs=0.004)
+
+
+def test_every_mechanism(env):
+    env.reset()
+    goals = home(env.pack)
+    for i, item in enumerate(SCENE["instances"]):
+        if item["motion"] in ("free", "fixed"):
+            continue
+        goal = item["limits"][1] * 0.69
+        for _ in range(690):
+            env.step(goals, Interaction(i, goal))
+        s = env.read().objects[i]
+        print(env.pack["id"], item["id"], goal, s.value)
+        assert 0.62 * goal < s.value <= item["limits"][1] + 0.02
+        for _ in range(395):
+            env.step(goals, Interaction(i, 0))
+        assert abs(env.read().objects[i].value) < max(0.003, 0.15 * item["limits"][1])
+
+
+def test_joint_and_six_dof(env):
+    env.reset()
+    goals = home(env.pack)
+    for arm, t in enumerate(goals):
+        for sign in (-1.0, 1.0):
+            r = (0.0, 0.0, math.sin(0.032 * sign), math.cos(0.032 * sign))
+            pose = Target(t.x, t.y, t.z, 0.0, r)
+            cmd = list(goals)
+            cmd[arm] = pose
+            for _ in range(520):
+                env.step(tuple(cmd))
+            actual = fk(env.pack, arm, env.read().joints[arm][:-2])
+            assert math.dist(actual[:3], (t.x, t.y, t.z)) < 0.004
+            assert abs(sum(a * b for a, b in zip(actual[3:], r))) > 0.99996
+        q = list(ik(env.pack, arm, t)[:-2])
+        q[0] += 0.094 if q[0] < 0 else -0.094
+        cmd[arm] = JointTarget(tuple(q))
+        for _ in range(685):
+            env.step(tuple(cmd))
+        assert env.read().joints[arm][0] == pytest.approx(q[0], abs=0.01)
+
+
+def test_layout_force_and_reset(env):
+    env.reset({"tea": (-0.243, 0.072, 0.025, 0, 0, 0, 1)})
+    s = env.read()
+    assert len(s.objects) == len(SCENE["instances"])
+    assert s.body("tea").pose[0] == pytest.approx(-0.243)
+    for _ in range(490):
+        env.step(home(env.pack), Interaction(0, 0, (-0.243, 0.072, 0.146)))
+    assert env.read().body("tea").pose[2] > 0.135
+    env.reset()
+    assert env.read().step == 0
+    assert env.read().body("tea").pose[0] == pytest.approx(-0.14)
+    with pytest.raises(ValueError):
+        env.reset({"island_hinge": (0, 0, 0, 0, 0, 0, 1)})

@@ -1,18 +1,15 @@
 #pragma once
 #include "model.hpp"
-#include "policy.hpp"
 #include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
-
 namespace pr::wire {
-constexpr int port = 49371;
-constexpr size_t maxLine = 1024;
-constexpr double lease = .20;
-constexpr std::string_view version = "PR1";
-
+constexpr int port = 49371, maxSteps = 25;
+constexpr size_t maxLine = 16384;
+constexpr double lease = .25;
+constexpr std::string_view version = "PR3";
 class Tokens {
     const char* cursor;
     bool ok = true;
@@ -58,61 +55,106 @@ class Tokens {
     }
     bool done() const { return ok && !*cursor; }
 };
-inline std::string bindLine(const Robot& r, uint64_t epoch) {
-    return "PR1 B " + std::to_string(epoch) + " " + std::string(r.id) + " " +
-           std::string(r.fingerprint) + "\n";
+
+inline void add(std::string& s, float x) {
+    char b[40];
+    int n = std::snprintf(b, sizeof(b), " %.9g", double(x));
+    if (n > 0 && n < int(sizeof(b)))
+        s.append(b, size_t(n));
 }
-inline std::string commandLine(const Robot& r, uint64_t epoch, uint64_t seq, Mode mode, int active,
-                               bool play, bool enable, const Command& c) {
-    std::string text = "PR1 C " + std::to_string(epoch) + " " + std::to_string(seq) + " " +
-                       std::to_string(int(mode)) + " " + std::to_string(active) + " " +
-                       (play ? "1 " : "0 ") + (enable ? "1" : "0");
+inline void add(std::string& s, Vec p) {
+    add(s, p.x);
+    add(s, p.y);
+    add(s, p.z);
+}
+inline void add(std::string& s, Pose p) {
+    add(s, p.p);
+    add(s, p.r.xyz());
+    add(s, p.r.w);
+}
+inline std::string bindLine(const Robot& r, const World& w, uint64_t epoch, const Layout& points) {
+    int count = 0;
+    for (int i = 0; i < w.count; ++i)
+        if (w.items[i].movable())
+            ++count;
+    std::string s = "PR3 B " + std::to_string(epoch) + " " + std::string(r.id) + " " +
+                    std::string(r.fingerprint) + " " + std::string(w.id) + " " +
+                    std::string(w.fingerprint) + " " + std::to_string(count);
+    for (int i = 0; i < w.count; ++i)
+        if (w.items[i].movable()) {
+            s += " " + std::to_string(i);
+            add(s, points[i].pose);
+        }
+    return s + "\n";
+}
+inline std::string commandLine(const Robot& r, uint64_t epoch, uint64_t seq, int steps, int arm,
+                               bool policy, const Command& c, const BodyInput& body = {}) {
+    std::string s = "PR3 C " + std::to_string(epoch) + " " + std::to_string(seq) + " " +
+                    std::to_string(steps) + " " + std::to_string(arm) + (policy ? " 1 " : " 0 ") +
+                    std::to_string(body.mask);
+    s.reserve(512);
+    for (int i = 0; i < BodyInput::Count; ++i)
+        if (body.valid(i))
+            add(s, body.poses[i]);
     for (int i = 0; i < r.arms; ++i) {
         auto& t = c.arms[i];
-        char part[144];
-        std::snprintf(part, sizeof(part), " %.8g %.8g %.8g %.8g", t.p.x, t.p.y, t.p.z, t.close);
-        text += part;
+        s += t.space == Space::Joint ? " J" : " T";
+        add(s, t.close);
+        if (t.space == Space::Joint)
+            for (int j = 0; j < r.dof(i); ++j)
+                add(s, t.joints[j]);
+        else
+            add(s, Pose{t.p, t.r});
     }
-    return text + "\n";
+    s += " " + std::to_string(c.action.item + 1);
+    add(s, c.action.value);
+    add(s, c.action.point);
+    return s + "\n";
 }
-inline bool accept(const char* text, const Robot& r, uint64_t epoch, bool& plugin, bool& newton) {
-    Tokens s(text);
-    if (s.token() != version || s.token() != "A" || s.integer() != epoch || s.token() != r.id ||
-        s.token() != r.fingerprint)
+inline bool accept(const char* line, const Robot& r, const World& w, uint64_t epoch, bool& plugin,
+                   bool& newton) {
+    Tokens t(line);
+    if (t.token() != version || t.token() != "A" || t.integer() != epoch ||
+        t.token() != r.fingerprint || t.token() != w.fingerprint)
         return false;
-    uint64_t p = s.integer(), n = s.integer();
-    if (p > 1 || n > 1 || !s.done())
+    auto p = t.integer(), n = t.integer();
+    if (!t.done() || p > 1 || n > 1)
         return false;
-    plugin = p != 0;
-    newton = n != 0;
+    plugin = p == 1;
+    newton = n == 1;
     return true;
 }
-inline bool snapshot(const char* text, const Robot& r, uint64_t epoch, uint64_t seq, State& state) {
-    Tokens s(text);
-    if (s.token() != version || s.token() != "S" || s.integer() != epoch || s.integer() != seq)
+inline bool snapshot(const char* line, const Robot& r, const World& w, uint64_t epoch, uint64_t seq,
+                     uint64_t step, State& out) {
+    Tokens t(line);
+    if (t.token() != version || t.token() != "S" || t.integer() != epoch || t.integer() != seq ||
+        t.integer() != step)
         return false;
-    State sample{};
-    sample.step = s.integer();
-    auto table = s.integer();
-    if (table > 1 || sample.step < state.step || sample.step - state.step > 128)
-        return false;
-    sample.grounded = table == 1;
-    sample.cube.p = {s.real(-2, 2), s.real(-2, 2), s.real(-.8f, 2)};
-    sample.cube.r = {s.real(-1.01f, 1.01f), s.real(-1.01f, 1.01f), s.real(-1.01f, 1.01f),
-                     s.real(-1.01f, 1.01f)};
-    sample.velocity = {s.real(-10, 10), s.real(-10, 10), s.real(-10, 10)};
-    for (int i = 0; i < r.arms; ++i) {
-        auto& a = sample.arms[i];
-        for (int j = 0; j < r.dof(); ++j)
-            a.q[j] = s.real(r.limits[j].low - .03f, r.limits[j].high + .03f);
-        a.q[5] = s.real(-.005f, .045f);
-        a.q[6] = s.real(-.005f, .045f);
-        for (float& f : a.normal)
-            f = s.real(0, 1e4f);
+    State next{};
+    next.step = step;
+    for (int a = 0; a < r.arms; ++a) {
+        auto& arm = next.arms[a];
+        for (int j = 0; j < r.dof(a); ++j) {
+            auto limit = r.limitAt(a, j);
+            arm.q[j] = t.real(limit.low - .075f, limit.high + .075f);
+        }
+        arm.q[7] = t.real(-.015f, .055f);
+        arm.q[8] = t.real(-.015f, .055f);
+        arm.normal[0] = t.real(0, 50000);
+        arm.normal[1] = t.real(0, 50000);
     }
-    if (!s.done() || !sample.cube.valid())
+    for (int i = 0; i < w.count; ++i) {
+        auto& b = next.objects[i];
+        b.pose.p = {t.real(-150, 150), t.real(-150, 150), t.real(-150, 150)};
+        b.pose.r = {t.real(-1.01f, 1.01f), t.real(-1.01f, 1.01f), t.real(-1.01f, 1.01f),
+                    t.real(-1.01f, 1.01f)};
+        b.value = t.real(-200, 200);
+        if (!b.pose.valid())
+            return false;
+    }
+    if (!t.done())
         return false;
-    state = sample;
+    out = next;
     return true;
 }
 } // namespace pr::wire

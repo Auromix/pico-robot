@@ -8,6 +8,32 @@
 #include <unistd.h>
 
 namespace pr {
+// Keep long solver batches from consuming most of the disconnect deadline. Clock time
+// influences the number of fixed steps requested, never the step size or the lease.
+struct StepWindow {
+    int limit = 12;
+    int fast = 0;
+
+    int next(int queued) const { return std::clamp(queued, 0, limit); }
+
+    void acknowledge(int steps, double seconds) {
+        if (steps <= 0)
+            return; // A paused poll contains no timing information on the solver.
+        if (seconds > .055) {
+            // When one frame was expensive, cut quickly. Retain a few steps per round trip.
+            limit = std::max(4, std::min(limit / 2, steps));
+            fast = 0;
+        } else if (seconds < .032 && steps >= limit - 1) {
+            if (++fast >= 5) {
+                limit = std::min(wire::maxSteps, limit + 1);
+                fast = 0;
+            }
+        } else {
+            fast = 0;
+        }
+    }
+};
+
 // A single outstanding transaction bounds both the command backlog and the
 // age of a reply. The XR thread never blocks on a host or on name resolution.
 class Connection {
@@ -21,6 +47,7 @@ class Connection {
     uint64_t epoch{}, seq{}, received{};
     bool plugin = false, newton = false;
     double rtt = 0;
+    StepWindow window{};
     State last{};
     void stop(Phase reason = Phase::Local) {
         closeSocket();
@@ -29,13 +56,18 @@ class Connection {
         out.clear();
         waiting = false;
         received = 0;
+        window = {};
         plugin = newton = false;
         rtt = 0;
     }
-    void start(const Robot& r, uint64_t generation, double now) {
+    void start(const Robot& r, const World& w, const Layout& layout, uint64_t generation,
+               double now) {
         stop();
         epoch = generation;
         robot = &r;
+        world = &w;
+        binding = wire::bindLine(r, w, generation, layout);
+        requested = 0;
         seq = received = 0;
         last = {};
         plugin = newton = false;
@@ -61,13 +93,13 @@ class Connection {
         phase = Phase::Opening;
         sentAt = now;
     }
-    bool update(double now, Mode mode, int active, bool play, bool enabled, const Command& c) {
+    bool update(double now, int& budget, int active, bool policy, const Command& command,
+                const BodyInput& body = {}) {
         if (fd < 0)
             return false;
-        if (now < sentAt ||
-            now - sentAt > (phase == Phase::Connected ? (mode == Mode::Demo ? 1. : wire::lease)
-                            : phase == Phase::Opening ? 2.
-                                                      : 120.)) {
+        if (now < sentAt || now - sentAt > (phase == Phase::Connected ? wire::lease
+                                            : phase == Phase::Opening ? 2.
+                                                                      : 120.)) {
             stop(Phase::Lost);
             return false;
         }
@@ -83,7 +115,7 @@ class Connection {
                 return false;
             }
             phase = Phase::Loading;
-            queue(wire::bindLine(*robot, epoch), now);
+            queue(binding, now);
         }
         if (waiting && out.empty()) {
             char buffer[wire::maxLine];
@@ -103,23 +135,26 @@ class Connection {
                 if (eol != std::string::npos) {
                     in.pop_back();
                     if (phase == Phase::Loading) {
-                        if (!wire::accept(in.c_str(), *robot, epoch, plugin, newton)) {
+                        if (!wire::accept(in.c_str(), *robot, *world, epoch, plugin, newton)) {
                             stop(Phase::Mismatch);
                             return false;
                         }
-                        if (mode == Mode::Host && !plugin) {
+                        if (policy && !plugin) {
                             stop(Phase::Mismatch);
                             return false;
                         }
                         phase = Phase::Connected;
                     } else {
-                        if (!wire::snapshot(in.c_str(), *robot, epoch, seq, last)) {
+                        const auto before = last.step;
+                        if (!wire::snapshot(in.c_str(), *robot, *world, epoch, seq, requested,
+                                            last)) {
                             stop(Phase::Rejected);
                             return false;
                         }
                         received = seq;
                         fresh = true;
                         rtt = now - sentAt;
+                        window.acknowledge(int(last.step - before), rtt);
                     }
                     in.clear();
                     waiting = false;
@@ -128,9 +163,14 @@ class Connection {
         }
         if (!waiting && phase == Phase::Connected) {
             ++seq;
-            queue(wire::commandLine(*robot, epoch, seq, mode, active, play,
-                                    enabled && play && seq > 1, c),
-                  now);
+            int steps = seq == 1 ? 0 : window.next(budget);
+            requested = last.step + uint64_t(steps);
+            budget -= steps;
+            if (policy && !plugin) {
+                stop(Phase::Mismatch);
+                return false;
+            }
+            queue(wire::commandLine(*robot, epoch, seq, steps, active, policy, command, body), now);
         }
         if (!out.empty()) {
 #ifdef MSG_NOSIGNAL
@@ -150,7 +190,9 @@ class Connection {
   private:
     int fd = -1;
     const Robot* robot = nullptr;
-    std::string out, in;
+    const World* world = nullptr;
+    uint64_t requested = 0;
+    std::string binding, out, in;
     bool waiting = false;
     double sentAt = 0;
     static bool retry() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }

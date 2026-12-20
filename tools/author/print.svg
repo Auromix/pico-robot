@@ -1,0 +1,174 @@
+<svg width="2048" height="2048" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 2048 2048">
+<defs>
+  <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(33)"><path d="M1 0v9" stroke="#fff0cc" stroke-width="1.6"/></pattern>
+  <pattern id="fine" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(-22)"><path d="M1 0v13" stroke="#082d3b" stroke-width="2.5"/></pattern>
+  <pattern id="barcode" width="41" height="70" patternUnits="userSpaceOnUse"><path d="M1 0v71m9 0v-71m12 0v71m3 0v-71m9 0v71" stroke="#212d30" stroke-width="3"/><path d="M16 0v71m22 0v-71" stroke="#212d30" stroke-width="6"/></pattern>
+  <pattern id="leaf" width="33" height="49" patternUnits="userSpaceOnUse"><path fill="none" stroke="#daab65" stroke-width="1" d="M0 0q28 13 16 25Q31 34 33 49M16 25Q2 19 0 0M17 25Q13 42 33 49"/></pattern>
+  <g id="stars"><path fill="none" stroke="currentColor" stroke-width="3" d="M0 -25V25 M-25 0H25M-18 -18L18 18M-18 18L18 -18"/><circle cx="0" cy="0" r="11" fill="currentColor"/></g>
+  <g id="mountains">
+    <path d="M-1 360L127 232 176 256 315 98 347 131 397 104 560 286 609 229 726 315V505H-1Z" fill="#bfa673"/>
+    <path d="M-1 297L162 172 305 349 437 234 480 274 585 105 729 223V515H-1Z" fill="#6b7a61"/>
+    <path d="M-1 321L172 183 392 386 562 252 722 319V548H-1Z" fill="#365340"/>
+    <path d="M-1 330L172 183 390 387 568 252 726 321V546H-1Z" fill="url(#hatch)"/>
+  </g>
+</defs>
+<path fill="#f0e6d7" d="M0 0h2048v2048H0z"/>
+<!-- An original architecture monograph, 620 x 886 px -->
+<g font-family="Arial, sans-serif">
+<path fill="#183543" d="M0 0h640v904H0z"/>
+<path d="M38 0v902" stroke="#081e2a" stroke-width="6"/>
+<path d="M43 0v902" stroke="#405765" stroke-width="2"/>
+<g fill="#f3e4c9">
+  <text x="77" y="89" font-size="21" letter-spacing="5">N° 06    /    LIVING SPACES</text>
+  <path d="M77 118H589" stroke="#f3e4c9" stroke-width="1.6"/>
+  <text font-family="Georgia, Times New Roman, serif" x="73" y="223" font-size="112" letter-spacing="-6">The Still</text>
+  <text font-family="Georgia, Times New Roman, serif" x="73" y="320" font-size="112" letter-spacing="-6" font-style="italic">House</text>
+  <text x="79" y="361" font-size="18" letter-spacing="2">NOTES ON DOMESTIC ARCHITECTURE</text>
+  <circle cx="452" cy="512" r="105" fill="#bf623e"/>
+  <path d="M80 640V535L188 450 315 503V706H80Z" fill="#ceb78a"/>
+  <path d="M188 450L315 503V706H188z" fill="#607580"/>
+  <path d="M196 475L303 517V698H196Z" fill="url(#fine)"/>
+  <path d="M313 544L553 473V709H313Z" fill="#e4d1ae"/>
+  <path d="M323 576L545 518V543L323 594Z" fill="#243c43"/>
+  <path d="M394 711V616L473 600V711Z" fill="#233c48"/>
+  <path d="M67 714H602M67 743H602" stroke="#decfaa" stroke-width="2"/>
+  <text x="76" y="819" font-size="17" letter-spacing="3">MATERIALS   /   VOL. 2</text>
+  <text x="584" y="817" font-size="19" text-anchor="end" font-family="Georgia, serif" font-style="italic">Elm Editions</text>
+</g>
+<!-- Ridge tea -->
+<g transform="translate(642 0)">
+ <path fill="#a54e30" d="M0 0h612v484H0z"/>
+ <rect x="16" y="19" width="576" height="442" rx="3" fill="url(#leaf)" stroke="#d7aa65" stroke-width="3"/>
+ <path fill="#a54e30" stroke="#d4ac6a" stroke-width="2.5" d="M105 56h399v370H105z"/>
+ <g fill="#ffeaba" text-anchor="middle">
+ <text x="305" y="117" font-size="24" letter-spacing="7">SINGLE ORIGIN</text>
+ <text x="305" y="240" font-size="107" font-family="Songti SC, STSong, Arial Unicode MS, serif">松 间</text>
+ <text x="305" y="310" font-size="36" font-family="Georgia, serif" font-style="italic">Mountain Oolong</text>
+ <path d="M184 346H426" stroke="#dbb578" stroke-width="1.5"/>
+ <text x="304" y="386" font-size="19" letter-spacing="4">SPRING   ·   40 g</text>
+ </g>
+</g>
+<g transform="translate(1260 0)">
+ <rect width="788" height="480" fill="#f8f7f0"/>
+ <g fill="#243137"><text x="34" y="67" font-size="42" font-weight="700" letter-spacing="2">CLOUD POST</text>
+ <text x="32" y="119" font-size="25" letter-spacing="3">STANDARD   /   PARCEL</text>
+ <rect x="556" y="19" width="198" height="103"/>
+ <text x="655" y="88" font-size="60" fill="#fff" text-anchor="middle" font-weight="bold">B-12</text>
+ <path d="M25 149H765M25 299H765" stroke="#283235" stroke-width="4"/>
+ <text x="39" y="208" font-size="39" font-weight="700">BUILDING 02   /   1803</text>
+ <text x="40" y="263" font-size="27" letter-spacing="4">CLOUD HOME   •   UNIT 01</text>
+ <rect x="46" y="324" width="680" height="84" fill="url(#barcode)"/>
+ <text x="388" y="449" text-anchor="middle" font-size="22" letter-spacing="9">SAMPLE   00  431  002</text></g>
+</g>
+<!-- Botanical sparkling beverage wrap -->
+<g transform="translate(642 490)">
+ <path fill="#285a4d" d="M0 0h1406v814H0z"/>
+ <circle cx="702" cy="410" r="191" fill="#e6b25c"/>
+ <g transform="translate(396 485) scale(.85 .56)"><use xlink:href="#mountains"/></g>
+ <g fill="#f9f3dc" text-anchor="middle">
+   <text x="706" y="97" font-size="26" letter-spacing="10">BOTANICAL SODA</text>
+   <text x="706" y="218" font-size="138" font-family="Georgia, serif" letter-spacing="-8">Grove</text>
+   <ellipse cx="692" cy="450" rx="72" ry="91" fill="#f4db8e" transform="rotate(14 692 450)"/>
+   <path d="M700 370Q737 269 887 307Q800 435 700 370Z" fill="#184837"/>
+   <path d="M700 375Q758 324 861 313" stroke-width="3" stroke="#bfd2ac" fill="none"/>
+   <text x="700" y="674" font-size="36" letter-spacing="9">YUZU   &amp;   TEA</text>
+   <text x="700" y="752" font-size="24" letter-spacing="4">SPARKLING   /   250 ml</text>
+ </g>
+ <g fill="#e5ebcd">
+   <text x="46" y="95" font-size="27" font-weight="bold">Nutrition facts</text>
+   <path d="M46 119H326M46 167H326M46 214H326M46 262H326M46 306H326" stroke="#bed2b3" stroke-width="3"/>
+   <text font-size="19"><tspan x="49" y="150">Serving size    250 ml</tspan><tspan x="49" y="198">Energy                12 kcal</tspan><tspan x="49" y="246">Fat                           0 g</tspan><tspan x="49" y="294">Sugars                     3 g</tspan><tspan x="49" y="410">Serve chilled</tspan><tspan x="49" y="437">Recycle after use</tspan></text>
+   <rect x="1150" y="547" width="204" height="194"/>
+   <rect x="1167" y="569" width="166" height="144" fill="url(#barcode)"/>
+   <text x="1124" y="113" font-size="26" letter-spacing="3">GROVE</text>
+   <text x="1124" y="158" font-size="19">Small batch · 08</text>
+ </g>
+</g>
+<!-- Soap -->
+<g transform="translate(0 908)">
+  <rect width="636" height="395" fill="#efe6d5"/>
+  <text x="41" y="80" font-size="40" fill="#363227" letter-spacing="3">FORM   /   Nº 4</text>
+  <path d="M42 113H593M42 293H593" stroke="#433e2e" stroke-width="3"/>
+  <text x="41" y="178" font-size="29" fill="#433e2e">Gentle hand wash</text>
+  <text x="41" y="226" font-size="26" fill="#534e3e" font-family="Georgia, serif" font-style="italic">Juniper, citrus &amp; rosemary</text>
+  <text x="41" y="347" font-size="24" letter-spacing="2" fill="#433e2e">200 ml   /   6.76 fl oz</text>
+</g>
+<!-- Art book -->
+<g transform="translate(0 1310)">
+  <rect fill="#e1d8bc" width="866" height="738"/>
+  <text font-family="Georgia, serif" x="47" y="140" font-size="112" letter-spacing="-4" fill="#373224">Field Studies</text>
+  <text x="54" y="205" font-size="24" letter-spacing="7" fill="#373224">ON GROWING AND GATHERING</text>
+  <circle cx="662" cy="388" r="129" fill="#cc5f39"/>
+  <g transform="translate(0 201) scale(1.2 .981)"><use xlink:href="#mountains"/></g>
+</g>
+<g fill="#f0eadb" text-anchor="middle" font-family="Arial, sans-serif">
+<rect x="870" y="1310" width="1178" height="738" fill="#212225"/>
+<g transform="translate(1239 1679)">
+<circle r="350" fill="none" stroke="#5a5955" stroke-width="3"/>
+<text transform="rotate(-80) translate(0 -292) rotate(0)" font-size="36">A</text>
+<text transform="rotate(-70) translate(0 -292) rotate(0)" font-size="36">S</text>
+<text transform="rotate(-60) translate(0 -292) rotate(0)" font-size="36">P</text>
+<text transform="rotate(-50) translate(0 -292) rotate(0)" font-size="36">H</text>
+<text transform="rotate(-40) translate(0 -292) rotate(0)" font-size="36">E</text>
+<text transform="rotate(-30) translate(0 -292) rotate(0)" font-size="36">R</text>
+<text transform="rotate(-20) translate(0 -292) rotate(0)" font-size="36">I</text>
+<text transform="rotate(-10) translate(0 -292) rotate(0)" font-size="36">C</text>
+<text transform="rotate(0) translate(0 -292) rotate(0)" font-size="36">A</text>
+<text transform="rotate(10) translate(0 -292) rotate(0)" font-size="36">L</text>
+<text transform="rotate(30) translate(0 -292) rotate(0)" font-size="36">1</text>
+<text transform="rotate(35) translate(0 -292) rotate(0)" font-size="36">:</text>
+<text transform="rotate(40) translate(0 -292) rotate(0)" font-size="36">2</text>
+<text transform="rotate(50) translate(0 -292) rotate(0)" font-size="36">/</text>
+<text transform="rotate(60) translate(0 -292) rotate(0)" font-size="36">3</text>
+<text transform="rotate(65) translate(0 -292) rotate(0)" font-size="36">5</text>
+<text transform="rotate(75) translate(0 -292) rotate(0)" font-size="36">m</text>
+<text transform="rotate(80) translate(0 -292) rotate(0)" font-size="36">m</text>
+<text transform="rotate(227.5) translate(0 -324) rotate(180)" font-size="36">C</text>
+<text transform="rotate(217.5) translate(0 -324) rotate(180)" font-size="36">O</text>
+<text transform="rotate(207.5) translate(0 -324) rotate(180)" font-size="36">A</text>
+<text transform="rotate(197.5) translate(0 -324) rotate(180)" font-size="36">T</text>
+<text transform="rotate(187.5) translate(0 -324) rotate(180)" font-size="36">E</text>
+<text transform="rotate(177.5) translate(0 -324) rotate(180)" font-size="36">D</text>
+<text transform="rotate(152.5) translate(0 -324) rotate(180)" font-size="36">Ø</text>
+<text transform="rotate(142.5) translate(0 -324) rotate(180)" font-size="36">4</text>
+<text transform="rotate(132.5) translate(0 -324) rotate(180)" font-size="36">6</text>
+<path d="M-323 -10h32l-16 28Z" fill="#c44025"/><circle cx="307" r="8"/>
+</g>
+<g transform="translate(1771 1472)">
+<circle r="154" stroke="#9e9b8e" stroke-width="4" fill="#e2e0d6"/>
+<text transform="rotate(0)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">B</text>
+<path transform="rotate(0)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(30)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">1</text>
+<path transform="rotate(30)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(60)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">2</text>
+<path transform="rotate(60)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(90)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">4</text>
+<path transform="rotate(90)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(120)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">8</text>
+<path transform="rotate(120)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(150)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">15</text>
+<path transform="rotate(150)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(180)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">30</text>
+<path transform="rotate(180)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(210)" y="-93" font-size="26" font-weight="600" fill="#b83625">60</text>
+<path transform="rotate(210)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(240)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">125</text>
+<path transform="rotate(240)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(270)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">250</text>
+<path transform="rotate(270)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(300)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">500</text>
+<path transform="rotate(300)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+<text transform="rotate(330)" y="-93" font-size="26" font-weight="600" fill="#2e2c28">1000</text>
+<path transform="rotate(330)" d="M0 -131v-11" stroke="#544c42" stroke-width="3"/>
+</g>
+<text x="1823" y="1754" font-size="80" letter-spacing="9" font-weight="700">TYPE 35</text>
+<g transform="translate(1602 1806)">
+<rect width="446" height="242" fill="#dba147"/>
+<path d="M0 0h446v102H0Z" fill="#9c4731"/>
+<text x="219" y="71" font-size="54" letter-spacing="6">NEGATIVE</text>
+<text x="218" y="172" font-size="64" fill="#241e19" font-weight="bold">400 ISO</text>
+<text x="218" y="211" font-size="24" fill="#241e19" letter-spacing="6">36 EXP • 135</text>
+</g>
+</g>
+</g>
+</svg>

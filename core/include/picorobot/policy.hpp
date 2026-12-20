@@ -2,73 +2,82 @@
 #include "model.hpp"
 
 namespace pr {
-enum class Mode : int { Demo, Manual, Assist, Host };
-class Policy {
-  public:
+enum class Mode { Direct, Lift, Host };
+struct PolicyInput {
+    const Robot& robot;
+    const World& world;
+    const State& state;
+    const Command& requested;
+    int active;
+    const BodyInput& body;
+};
+struct Policy {
     virtual ~Policy() = default;
-    virtual Command sample(const Robot&, const State&, Command requested, int active) const = 0;
+    virtual Command sample(const PolicyInput& frame) const = 0;
 };
-constexpr float demoDuration = 13.f;
-class Transfer final : public Policy {
+struct Manual final : Policy {
+    Command sample(const PolicyInput& frame) const override { return frame.requested; }
+};
+// A deterministic local example. Pick the closest eligible object under the
+// active tool. No pack-specific names, rewards or scripted body transforms.
+class VerticalLift final : public Policy {
+    Target from{};
+    Vec above{}, bottom{};
+    float start = 0;
+
   public:
-    Command sample(const Robot& r, const State& s, Command, int) const override {
-        float t = s.time();
-        auto ramp = [t](float a, float b) { return smooth((t - a) / (b - a)); };
-        Command cmd = home(r);
-        auto& tool = cmd.arms[0];
-        tool.p = lerp(r.home[0], {startBlock.x, startBlock.y, .028f}, ramp(.55f, 1.6f));
-        tool.p.z +=
-            .143f * ramp(2.45f, 3.48f) - .131f * ramp(8.65f, 9.64f) + .14f * ramp(10.35f, 11.3f);
-        tool.p.x += (goal.x - startBlock.x) * ramp(6.9f, 8.65f);
-        tool.close = ramp(1.7f, 2.15f) * (1 - ramp(9.75f, 10.1f));
-        return cmd;
-    }
-};
-class Direct final : public Policy {
-  public:
-    Command sample(const Robot&, const State&, Command c, int) const override { return c; }
-};
-class Guided final : public Policy {
-  public:
-    // Only lateral targeting is assisted. Grip and vertical motion stay under user control.
-    Command sample(const Robot&, const State& s, Command c, int active) const override {
-        auto& t = c.arms[active];
-        Vec d = (s.arms[active].holding() ? goal : s.cube.p) - t.p;
-        d.z = 0;
-        float gain = 1 - smooth((d.norm() - .016f) / .052f);
-        t.p += d * gain;
-        return c;
-    }
-};
-inline const Policy& policy(Mode m) {
-    static const Transfer demo;
-    static const Direct manual;
-    static const Guided assist;
-    if (m == Mode::Demo)
-        return demo;
-    if (m == Mode::Assist)
-        return assist;
-    return manual;
-}
-struct Score {
-    float lift{}, hold{}, bestHold{}, settle{};
-    bool success = false;
-    void observe(const State& s, float dt) {
-        bool held = s.arms[0].holding() || s.arms[1].holding();
-        float height = s.cube.p.z - halfCube;
-        lift = std::max(lift, height);
-        hold = held && !s.grounded && height >= .100f ? hold + dt : 0;
-        bestHold = std::max(bestHold, hold);
-        // Include rotated block corners; its centre alone can fit while an edge overhangs.
-        bool inside = true;
-        for (int k = 0; k < 8; ++k) {
-            Vec p = s.cube.point(Vec{k & 1 ? 1.f : -1.f, k & 2 ? 1.f : -1.f, k & 4 ? 1.f : -1.f} *
-                                 halfCube) -
-                    goal;
-            inside = inside && std::abs(p.x) <= .05f && std::abs(p.y) <= .05f;
+    static constexpr float duration = 8.9f;
+    int item = -1;
+    bool ready(const PolicyInput& in) {
+        int a = in.active;
+        from = observed(in.robot, a, in.state.arms[a]);
+        item = -1;
+        float best = .42f;
+        auto home = in.robot.home[a];
+        for (int i = 0; i < in.world.count; ++i) {
+            const auto& obj = in.world.items[i];
+            auto p = in.state.objects[i].pose.p;
+            if (!obj.movable() || obj.size.x > .076f || obj.size.z < .023f || p.z < -.1f)
+                continue;
+            Vec d = p - from.p;
+            d.z = 0;
+            float score = d.norm();
+            if (score >= best)
+                continue;
+            Vec goal = p + up * .003f;
+            Vec top = {p.x, p.y, std::max(home.z, goal.z + .143f)};
+            Arm result;
+            if (!solve(in.robot, a, Target{goal}, result) ||
+                !solve(in.robot, a, Target{top}, result))
+                continue;
+            best = score;
+            bottom = goal;
+            above = top;
+            item = i;
         }
-        settle = inside && s.grounded && !held && s.velocity.norm() < .025f ? settle + dt : 0;
-        success = success || (bestHold >= 3 && settle >= 1);
+        start = in.state.time();
+        return item >= 0;
+    }
+    bool finished(const State& state) const { return state.time() - start >= duration; }
+    Command sample(const PolicyInput& in) const override {
+        float t = in.state.time() - start;
+        auto step = [&](float x, float y) { return smooth((t - x) / (y - x)); };
+        auto cmd = in.requested;
+        auto& target = cmd.arms[in.active];
+        target = {};
+        float k = step(0, 1.18f);
+        target.p = lerp(from.p, above, k);
+        Quat q = from.r;
+        if (q.w < 0)
+            q = {-q.x, -q.y, -q.z, -q.w};
+        Vec v = q.xyz() * (1 - k);
+        float w = q.w * (1 - k) + k;
+        float scale = 1 / std::sqrt(w * w + v.dot(v));
+        target.r = {v.x * scale, v.y * scale, v.z * scale, w * scale};
+        target.p += (bottom - above) * (step(1.22f, 2.74f) - step(7.34f, 8.85f));
+        target.p.z += .143f * (step(3.64f, 4.86f) - step(5.32f, 6.55f));
+        target.close = from.close * (1 - k) + step(2.77f, 3.44f) * (1 - step(6.66f, 7.21f));
+        return cmd;
     }
 };
 } // namespace pr

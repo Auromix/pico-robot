@@ -1,96 +1,120 @@
 #pragma once
-#include "pack.hpp"
-
+#include "serial.hpp"
+#include "world.hpp"
 namespace pr {
-constexpr float physicsDt = .002f;
-constexpr float halfCube = .025f;
-constexpr float openGap = .088f;
-constexpr float halfFinger = .006f;
-constexpr float cubeMass = .125f;
-constexpr Vec startBlock{-.14f, -.08f, halfCube};
-constexpr Vec goal{.14f, -.08f, halfCube};
+constexpr float physicsDt = .002f, openGap = .08f, travel = .038f;
+using Angles = std::array<float, maxAxes>;
+enum class Space { Tool, Joint };
 struct Target {
     Vec p{};
     float close{};
+    Quat r{};
+    Space space = Space::Tool;
+    Angles joints{};
+};
+struct Manipulation {
+    int item = -1;
+    float value{}; // m or rad for mounted objects
+    Vec point{};   // m, centre of mass goal for free objects
+};
+struct BodyInput {
+    enum Index { Waist, LeftLeg, RightLeg, Count };
+    Pose poses[Count]{};
+    unsigned mask = 0;
+    bool valid(int i) const { return (mask & (1u << i)) != 0; }
 };
 struct Command {
-    Target arms[2]{};
+    Target arms[maxArms]{};
+    Manipulation action{};
 };
 struct Arm {
-    // First dof() entries are the mechanism. Last two are inward jaw travel in metres.
-    std::array<float, 7> q{};
+    // Up to seven driven joints. The last two are independent inward pad strokes in metres.
+    std::array<float, 9> q{};
     float normal[2]{};
-    float gap() const { return openGap - q[5] - q[6]; }
+    float gap() const { return openGap - q[7] - q[8]; }
     bool holding() const { return normal[0] > .01f && normal[1] > .01f; }
+};
+struct BodyState {
+    Pose pose{};
+    float value{};
 };
 struct State {
     uint64_t step{};
-    Arm arms[2]{};
-    Pose cube{startBlock, {}};
-    Vec velocity{};
-    bool grounded = true;
+    Arm arms[maxArms]{};
+    BodyState objects[maxObjects]{};
     float time() const { return float(step) * physicsDt; }
 };
-
 struct Links {
     Vec base{}, elbow{}, wrist{};
     Pose tcp{};
-    Quat yaw{};
     Vec finger(const Arm& a, int j) const {
-        return tcp.point({(j == 0 ? -1.f : 1.f) * (openGap * .5f + halfFinger - a.q[5 + j]), 0, 0});
+        return tcp.point({(j ? 1.f : -1.f) * (.046f - a.q[7 + j]), 0, 0});
     }
 };
-inline Links forwardKinematics(const Robot& r, int i, const Arm& a) {
-    const auto& q = a.q;
-    Links l{};
-    if (r.architecture == Mechanism::Cartesian) {
-        l.tcp.p = {q[0], q[1], q[2]};
-        l.wrist = l.tcp.p + up * r.tool;
-        l.base = {q[0], q[1], .46f};
-        l.elbow = l.base;
-        return l;
-    }
-    l.base = r.base[i];
-    l.yaw = Quat::axis(up, q[0]);
-    const Quat upper = l.yaw * Quat::axis(right, q[1]);
-    const Quat lower = upper * Quat::axis(right, q[2]);
-    l.elbow = l.base + upper.rotate(-forward * r.upper);
-    l.wrist = l.elbow + lower.rotate(-forward * r.lower);
-    l.tcp.r = lower * Quat::axis(right, q[3]) * Quat::axis(up, q[4]);
-    l.tcp.p = l.wrist - l.tcp.r.rotate(up * r.tool);
-    return l;
+inline Links forwardKinematics(const Robot& r, int i, const Arm& arm) {
+    const auto& chain = r.rig->chains[i];
+    auto s = serialFK(chain, arm.q.data());
+    return {s.position[0], s.position[chain.axes / 2], s.position[chain.axes - 1], s.tcp};
 }
-
-// The bench uses a vertical tool with fixed roll and yaw. Never silently switch elbow branch.
-inline bool solve(const Robot& r, int index, Target t, Arm& a) {
-    if (index < 0 || index >= r.arms || !t.p.valid() || !std::isfinite(t.close) || t.close < 0 ||
-        t.close > 1)
+inline bool inVolume(Vec p) {
+    return p.valid() && std::abs(p.x) <= 2.f && std::abs(p.y) <= 2.f && std::abs(p.z) <= 2.f;
+}
+inline bool solve(const Robot& r, int i, const Target& t, Arm& dest, const float* seed = nullptr) {
+    if (i < 0 || i >= r.arms || !(t.close >= 0 && t.close <= 1))
         return false;
-    Arm result{};
-    auto& q = result.q;
-    if (r.architecture == Mechanism::Cartesian) {
-        q[0] = t.p.x;
-        q[1] = t.p.y;
-        q[2] = t.p.z;
-    } else {
-        Vec d = t.p + up * r.tool - r.base[index];
-        float radius = std::hypot(d.x, d.y);
-        float c = (d.dot(d) - r.upper * r.upper - r.lower * r.lower) / (2 * r.upper * r.lower);
-        if (!(c >= -1 && c <= 1) || radius < .03f)
-            return false;
-        q[0] = std::atan2(d.x, -d.y);
-        q[2] = std::acos(c);
-        q[1] =
-            -std::atan2(d.z, radius) - std::atan2(r.lower * std::sin(q[2]), r.upper + r.lower * c);
-        q[3] = -q[1] - q[2];
-        q[4] = -q[0];
-    }
-    for (int j = 0; j < r.dof(); j++)
-        if (q[j] < r.limits[j].low || q[j] > r.limits[j].high)
-            return false;
-    q[5] = q[6] = .025f * t.close;
-    a = result;
+    Arm a;
+    const Chain& c = r.rig->chains[i];
+    if (t.space == Space::Joint) {
+        for (int j = 0; j < c.axes; ++j) {
+            Range l = c.joints[j].limit;
+            if (!(t.joints[j] >= l.low && t.joints[j] <= l.high))
+                return false;
+            a.q[j] = t.joints[j];
+        }
+    } else if (!inVolume(t.p) || !serialIK(c, t.p, a.q.data(), t.r, seed))
+        return false;
+    a.q[7] = a.q[8] = travel * t.close;
+    dest = a;
     return true;
+}
+inline Target observed(const Robot& r, int i, const Arm& arm, Space space = Space::Tool) {
+    Target out;
+    auto p = forwardKinematics(r, i, arm).tcp;
+    out.p = p.p;
+    out.r = p.r;
+    out.close = unit((arm.q[7] + arm.q[8]) / (2 * travel));
+    out.space = space;
+    for (int j = 0; j < r.dof(i); ++j) {
+        Range l = r.limitAt(i, j);
+        out.joints[j] = bounded(arm.q[j], l.low, l.high);
+    }
+    return out;
+}
+inline void nodeTransforms(const Robot& r, const State& s, std::vector<Pose>& out) {
+    out.clear();
+    if (!r.rig)
+        return;
+    out.reserve(r.rig->count);
+    for (int i = 0; i < r.rig->count; ++i) {
+        const Node& n = r.rig->nodes[i];
+        Pose relative = n.origin;
+        if (n.motion != Motion::Fixed) {
+            const auto& a = s.arms[n.arm];
+            float value = a.q[n.slot];
+            if (n.motion == Motion::Linkage) {
+                // Galbot's parallelogram maps half-aperture to its driver angle.
+                float half = .5f * a.gap();
+                value = bounded(1.2465f - std::asin(bounded((half - .020f) / .045f, -1.f, 1.f)), 0,
+                                1.703f);
+            }
+            value = value * n.scale + n.bias;
+            if (n.motion == Motion::Prismatic)
+                relative.p += relative.r.rotate(n.axis * value);
+            else
+                relative.r = relative.r * Quat::axis(n.axis, value);
+        }
+        out.push_back(n.parent < 0 ? relative : out[n.parent] * relative);
+    }
 }
 inline Command home(const Robot& r) {
     Command c;
@@ -98,14 +122,43 @@ inline Command home(const Robot& r) {
         c.arms[i].p = r.home[i];
     return c;
 }
-inline bool inVolume(Vec p) {
-    return std::abs(p.x) <= .33f && p.y >= -.22f && p.y <= .16f && p.z >= .023f && p.z <= .29f;
+struct Placement {
+    int area{};
+    Pose pose{};
+    float yaw{};
+};
+using Layout = std::array<Placement, maxObjects>;
+inline Layout initial(const World& world) {
+    Layout points{};
+    for (int i = 0; i < world.count; ++i) {
+        const Item& o = world.items[i];
+        points[i] = {o.area, o.base, o.yaw};
+    }
+    return points;
 }
-
-class Physics {
-  public:
+inline bool validAction(const World& w, const Manipulation& a) {
+    if (a.item == -1)
+        return true;
+    if (a.item < 0 || a.item >= w.count)
+        return false;
+    const Item& x = w.items[a.item];
+    if (x.movable())
+        return a.point.valid() && a.point.norm() < 150.f;
+    return x.driven() && a.value >= x.lo - .00001f && a.value <= x.hi + .00001f;
+}
+inline bool initialise(State& s, const Robot& r, const World& w, const Layout& layout) {
+    s = {};
+    Command c = home(r);
+    for (int a = 0; a < r.arms; ++a)
+        if (!solve(r, a, c.arms[a], s.arms[a]))
+            return false;
+    for (int i = 0; i < w.count; ++i)
+        s.objects[i].pose = w.items[i].movable() ? layout[i].pose : w.items[i].base;
+    return true;
+}
+struct Physics {
     virtual ~Physics() = default;
-    virtual bool reset(const Robot&) = 0;
+    virtual bool reset(const Robot&, const World&, const Layout&) = 0;
     virtual bool advance(const Command&) = 0;
     virtual const State& state() const = 0;
 };

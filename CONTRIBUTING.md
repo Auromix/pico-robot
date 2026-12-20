@@ -1,7 +1,12 @@
 # Contributing
 
-Build and run the smallest relevant [test suite](docs/testing.md) before proposing a change. Include the robot pack, solver, controller, platform and observed behaviour. Distinguish a rendered frame, a simulated input test, a host loopback run, a headset USB run and a wearer trial. A maintainer can run **Verify Ubuntu companion** manually from Actions.
+Pick one observable change. Describe what a person can do with it and the setup you tested. Report desktop, Android emulator and headset results separately. Label reference renders and screenshots of the actual app.
 
-For a new mechanism or algorithm, include a repeatable success case and a negative control. Keep the original pack and the generated catalogues in sync. Use SI units at module boundaries. Test both standalone and connected operation when changing shared behaviour.
+* Start with [build instructions](docs/build.md), [extension points](docs/extensions.md) and [tests](docs/testing.md).
+* Keep the C++ core independent of Unreal and each robot manufacturer. Use SI units and explicit coordinate conversions. A control policy outputs goals for the selected pack and never writes a device.
+* Follow [PR3](docs/protocol.md) when changing either endpoint. Add tests for malformed inputs and mixed versions, and retain explicit pause and reconnect.
+* For packs, include reproducible build steps, source links at fixed revisions, redistribution terms and the generated output. Check contact shapes and labels along with appearance. Keep new scenes independent of Cloud Home.
+* Run `tools/verify.sh` in a virtual environment with `.[newton,test]` installed. For graphics or input changes, include close and wide views, a mobile-path check and any headset observations. State when hardware was unavailable.
+* Do not commit local SDKs, engine binaries, downloaded model repositories, build directories, device identifiers, recordings, tokens, signing material or private links.
 
-Submit only assets that can be freely redistributed. Include authorship, source and licence. Keep private SDKs, credentials, robot customer files, signing keys, device serials, camera data and tracking recordings out of issues and commits. Report security issues privately to maintainers.
+By contributing original work you agree to license it under [Apache-2.0](LICENSE). Keep upstream notices with third-party assets. A source licence must cover modification and redistribution of what you submit.

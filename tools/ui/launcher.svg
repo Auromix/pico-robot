@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>PICO Robot</title>
+  <defs>
+    <linearGradient id="shell" x2=".2" y2="1">
+      <stop stop-color="#098b7c"/><stop offset=".62" stop-color="#00695d"/><stop offset="1" stop-color="#06564f"/>
+    </linearGradient>
+    <linearGradient id="metal" x2=".2" y2="1">
+      <stop stop-color="#fffffa"/><stop offset="1" stop-color="#ddf3ee"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="119" fill="url(#shell)"/>
+  <g transform="translate(0 18)">
+    <path fill="none" stroke="#004840" opacity=".46" stroke-width="66" d="M130 308L270 125L382 308"/>
+    <path fill="none" stroke="url(#metal)" stroke-width="62" d="M130 299L270 116L382 299"/>
+    <g fill="#004840" opacity=".55">
+      <circle cx="130" cy="312" r="65"/><circle cx="382" cy="312" r="65"/>
+    </g>
+    <g fill="#bdeedd">
+      <circle cx="130" cy="299" r="64"/><circle cx="382" cy="299" r="64"/>
+    </g>
+    <circle cx="270" cy="116" r="71" fill="url(#metal)"/>
+    <circle cx="270" cy="116" r="30" fill="#007469"/>
+  </g>
+</svg>

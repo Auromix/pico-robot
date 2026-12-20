@@ -1,395 +1,346 @@
 #pragma once
 #include "connection.hpp"
-#include "local.hpp"
-#include <deque>
+#include "layout.hpp"
+#include "policy.hpp"
+#include <functional>
+#include <utility>
 
 namespace pr {
-struct Input {
-    bool tracked = false, clutch = false;
-    Vec hand{};
-    float trigger{};
-    int source = -1;
-};
-enum class Action {
+enum class Note {
     None,
-    Robot,
-    Algorithm,
-    Arm,
-    Backend,
-    Pause,
+    Ready,
+    Bounds,
+    Occupied,
+    NoSpace,
+    Saved,
+    Unsaved,
+    InvalidLayout,
+    Tracking,
+    Physics,
+    NoPolicy,
+    NoObject,
+    Disconnected,
+    Changed,
+    Paused,
     Reset,
-    Guide,
-    Capture,
-    Replay,
-    Language,
-    Backward,
-    Forward,
-    Left,
-    Right,
-    Away,
-    Near,
-    Raise,
-    Lower,
-    Grip,
-    Center,
-    Reconnect
+    Restored,
+    Edit,
+    Focus
 };
-struct Frame {
-    State s;
-    Score score;
-    Command target;
-    int active{};
-    Mode mode{};
-};
-class Workcell {
-    Bench offline;
-    Physics& physics;
-    double accumulator{};
-    Vec grabOrigin{}, toolOrigin{};
-    bool awaitingRelease = true;
-    int driver = -1;
-    bool uiMotion = false;
-    std::deque<Frame> history;
-    std::deque<Frame> finished;
-    size_t index = 0;
-    float playback = 0;
-    void show(size_t n) {
-        index = std::min(n, history.size() - 1);
-        const Frame& f = history[index];
-        state = f.s;
-        score = f.score;
-        target = f.target;
-        active = f.active;
-    }
-    void stepPlayback(float dt) {
-        if (paused || history.empty())
-            return;
-        playback += dt;
-        while (index + 1 < history.size()) {
-            float delta = (history[index + 1].s.step - state.step) * physicsDt;
-            if (delta > playback)
-                break;
-            playback -= delta;
-            show(index + 1);
-        }
-        if (index + 1 >= history.size())
-            paused = true;
-    }
-    void archive() {
-        if (history.empty() || state.step != history.back().s.step)
-            history.push_back({state, score, target, active, mode});
-        while (history.size() > 7200 ||
-               (!history.empty() && state.step > history.front().s.step + 45000))
-            history.pop_front();
-    }
-    void freezeTool() {
-        if (!engaged && !uiMotion)
-            return;
-        if (mode != Mode::Manual && mode != Mode::Assist)
-            return;
-        auto& t = target.arms[active];
-        auto p = forwardKinematics(robot(), active, state.arms[active]).tcp.p;
-        Arm check;
-        if (inVolume(p) && solve(robot(), active, {p, t.close}, check))
-            t.p = p;
-        raw.arms[active] = t;
-    }
-    void cancelGrip() {
-        engaged = false;
-        driver = -1;
-        awaitingRelease = true;
-        uiMotion = false;
-    }
-    void setTarget(Target t) {
-        Arm a;
-        if (!inVolume(t.p) || !solve(robot(), active, t, a)) {
-            limited = true;
-            return;
-        }
-        if (robot().arms == 2 && (t.p - raw.arms[1 - active].p).norm() < .143f) {
-            limited = true;
-            return;
-        }
-        raw.arms[active] = t;
-        limited = false;
-    }
-    void manual(const Input& input) {
-        if (mode != Mode::Manual && mode != Mode::Assist)
-            return;
-        if (!input.tracked || !input.hand.valid() || !std::isfinite(input.trigger)) {
-            if (engaged) {
-                freezeTool();
-                cancelGrip();
-            }
-        } else if (!input.clutch) {
-            if (engaged) {
-                freezeTool();
-                cancelGrip();
-            }
-            awaitingRelease = false;
-        } else if (!awaitingRelease) {
-            if (!engaged) {
-                grabOrigin = input.hand;
-                toolOrigin = forwardKinematics(robot(), active, state.arms[active]).tcp.p;
-                engaged = true;
-                driver = input.source;
-                uiMotion = false;
-            }
-            if (driver != input.source) {
-                freezeTool();
-                cancelGrip();
-                return;
-            }
-            setTarget({toolOrigin + (input.hand - grabOrigin) * .9f, unit(input.trigger)});
-        }
-        if (engaged || uiMotion) {
-            Command candidate = policy(mode).sample(robot(), state, raw, active);
-            Arm a;
-            if (solve(robot(), active, candidate.arms[active], a) &&
-                inVolume(candidate.arms[active].p))
-                target = candidate;
-            else
-                limited = true;
-        }
-    }
-
-  public:
-    int robotIndex = 0, active = 0;
-    Mode mode = Mode::Demo;
-    bool host = false, paused = false, replay = false, recording = false, guide = false,
-         english = false;
-    bool engaged = false, limited = false, fault = false, confirmRecord = false;
+struct Workcell {
+    using Read = std::function<std::string(const World&)>;
+    using Write = std::function<bool(const World&, const std::string&)>;
+    Physics* local = nullptr;
+    Read read;
+    Write write;
     Connection link;
-    Command raw{}, target{};
+    std::array<Layout, worldCount> layouts{};
+    Editor editor;
     State state{};
-    Score score{};
+    Command requested{};
+    Manual direct;
+    VerticalLift lift;
+    const Policy* custom = nullptr;
+    BodyInput body{};
+    Mode mode = Mode::Direct;
+    int model = 0, scene = 0, area = 0, arm = 0, axis = 0;
+    bool paused = true, host = false, english = false, fault = false;
+    double clock = 0, noticeUntil = 0, remainder = 0;
+    int budget = 0;
     uint64_t epoch = 0;
-    explicit Workcell(Physics* custom = nullptr) : physics(custom ? *custom : offline) { reset(0); }
-    Workcell(const Workcell&) = delete;
-    Workcell& operator=(const Workcell&) = delete;
-    const Robot& robot() const { return robots[robotIndex]; }
-    bool held() const { return state.arms[active].holding(); }
-    bool ready() const {
-        return replay || !host || (link.phase == Connection::Phase::Connected && link.received > 0);
+    Note note = Note::None;
+    const World& world() const { return worlds[scene]; }
+    const Robot& robot() const { return robots[model]; }
+    Layout& saved() { return layouts[scene]; }
+    Target& goal() { return requested.arms[arm]; }
+    const Target& goal() const { return requested.arms[arm]; }
+    PolicyInput input() const { return {robot(), world(), state, requested, arm, body}; }
+    Pose itemPose(int i) const { return editor.editing ? editor.pose(i) : state.objects[i].pose; }
+    void tell(Note n, float seconds = 2.45f) {
+        noticeUntil = clock + seconds;
+        note = n;
     }
-    bool stopped() const { return fault || (host && link.phase >= Connection::Phase::Lost); }
-    float progress() const {
-        if (replay && !history.empty()) {
-            auto a = history.front().s.step, b = history.back().s.step;
-            return a == b ? 0 : unit(float(state.step - a) / float(b - a));
+    bool begin(Physics& physics, double now, Read reader = {}, Write writer = {}) {
+        local = &physics;
+        clock = now;
+        read = std::move(reader);
+        write = std::move(writer);
+        bool valid = true;
+        for (int i = 0; i < worldCount; ++i) {
+            layouts[i] = initial(worlds[i]);
+            if (read) {
+                auto data = read(worlds[i]);
+                if (!data.empty() && !decode(worlds[i], data, layouts[i]))
+                    valid = false;
+            }
         }
-        return mode == Mode::Demo ? unit(state.time() / demoDuration) : unit(score.bestHold / 3.f);
+        area = world().initial;
+        if (!reset())
+            return false;
+        tell(valid ? Note::Ready : Note::InvalidLayout, 4);
+        return true;
     }
-    bool canReplay() const { return history.size() > 1 || finished.size() > 1; }
-    void reset(double now, bool loop = false) {
-        cancelGrip();
-        if (loop) {
-            finished = std::move(history);
-        } else {
-            finished.clear();
-        }
-        history.clear();
+    bool reset() {
+        ++epoch;
+        fault = false;
+        paused = true;
+        remainder = 0;
+        budget = 0;
+        mode = Mode::Direct;
+        custom = nullptr;
         link.stop();
-        accumulator = 0;
-        paused = replay = limited = fault = confirmRecord = false;
-        active = 0;
-        score = {};
-        epoch = std::max(epoch + 1, uint64_t(std::max(0., now) * 1e6));
-        target = raw = home(robot());
-        fault = !physics.reset(robot());
-        state = physics.state();
-        if (host && !fault)
-            link.start(robot(), epoch, now);
-        archive();
+        requested = home(robot());
+        arm = axis = 0;
+        if (!initialise(state, robot(), world(), saved()))
+            return fail();
+        if (host)
+            link.start(robot(), world(), saved(), epoch, clock);
+        else {
+            if (!local || !local->reset(robot(), world(), saved()))
+                return fail();
+            state = local->state();
+        }
+        tell(Note::Reset);
+        return true;
+    }
+    bool fail() {
+        fault = true;
+        hold();
+        tell(Note::Physics);
+        return false;
+    }
+    bool connected() const {
+        return !host || (link.phase == Connection::Phase::Connected && link.received > 0);
+    }
+    bool available() const { return !editor.editing && !fault && connected(); }
+    bool selectRobot(int i) {
+        if (editor.editing || i < 0 || i >= robotCount)
+            return false;
+        model = i;
+        return reset();
+    }
+    bool selectWorld(int i) {
+        if (editor.editing || i < 0 || i >= worldCount)
+            return false;
+        scene = i;
+        area = world().initial;
+        return reset();
+    }
+    bool chooseHost(bool remote) {
+        if (editor.editing)
+            return false;
+        host = remote;
+        return reset();
+    }
+    bool edit() {
+        if (editor.editing)
+            return false;
+        hold();
+        editor.open(saved());
+        tell(Note::Edit);
+        return true;
+    }
+    bool finishEdit(bool save) {
+        if (!editor.editing)
+            return false;
+        if (!save) {
+            editor.close();
+            tell(Note::Paused);
+            return true;
+        }
+        auto encoded = encode(world(), editor.draft);
+        Layout valid;
+        if (!decode(world(), encoded, valid)) {
+            tell(Note::InvalidLayout);
+            return false;
+        }
+        if (write && !write(world(), encoded)) {
+            tell(Note::Unsaved);
+            return false;
+        }
+        saved() = valid;
+        editor.close();
+        if (!reset())
+            return false;
+        tell(Note::Saved);
+        return true;
+    }
+    void hold() {
+        paused = true;
+        budget = 0;
+        remainder = 0;
+        requested.action = {};
+    }
+    void stopInput() {
+        hold();
+        body = {};
+        if (mode != Mode::Direct || custom)
+            manual();
+        tell(Note::Tracking);
     }
     void suspend() {
-        freezeTool();
-        cancelGrip();
-        confirmRecord = false;
-        if (host && !replay)
+        stopInput();
+        if (host)
             link.stop(Connection::Phase::Lost);
-        if (mode != Mode::Demo)
-            paused = true;
     }
-    void act(Action a, double now) {
-        if (a != Action::Capture)
-            confirmRecord = false;
-        if (a == Action::None)
-            return;
-        if (a == Action::Language) {
-            english = !english;
-            return;
+    bool run(bool play) {
+        if (!play) {
+            hold();
+            tell(Note::Paused);
+            return true;
         }
-        if (a == Action::Guide) {
-            guide = !guide;
-            return;
-        }
-        if (a == Action::Center) {
-            freezeTool();
-            cancelGrip();
-            return;
-        }
-        if (a == Action::Pause) {
-            if (stopped() && !replay) {
-                reset(now);
-                return;
-            }
-            if (replay && index + 1 == history.size())
-                show(0);
-            paused = !paused;
-            freezeTool();
-            cancelGrip();
-            return;
-        }
-        if (a == Action::Reset || a == Action::Reconnect) {
-            reset(now);
-            return;
-        }
-        if (a == Action::Replay) {
-            if (replay) {
-                reset(now);
-                return;
-            }
-            if (!canReplay() || recording)
-                return;
-            if (finished.size() > history.size() && !score.success)
-                history.swap(finished);
-            finished.clear();
-            link.stop();
-            cancelGrip();
-            replay = true;
-            paused = false;
-            playback = 0;
-            show(0);
-            return;
-        }
-        if (replay) {
-            if (a == Action::Backward || a == Action::Forward) {
-                paused = true;
-                playback = 0;
-                int64_t desired = int64_t(state.step) + (a == Action::Forward ? 500 : -500);
-                while (index > 0 && int64_t(history[index].s.step) > desired)
-                    --index;
-                while (index + 1 < history.size() && int64_t(history[index].s.step) < desired)
-                    ++index;
-                show(index);
-            }
-            return;
-        }
-        if (a == Action::Capture) {
-            if (!recording && !confirmRecord) {
-                confirmRecord = true;
-                return;
-            }
-            recording = !recording;
-            confirmRecord = false;
-            return;
-        }
-        if (a == Action::Robot) {
-            robotIndex = (robotIndex + 1) % robotCount;
-            reset(now);
-            return;
-        }
-        if (a == Action::Backend) {
-            host = !host;
-            if (mode == Mode::Host)
-                mode = Mode::Demo;
-            reset(now);
-            return;
-        }
-        if (a == Action::Algorithm) {
-            mode = Mode((int(mode) + 1) % (host && link.plugin ? 4 : 3));
-            reset(now);
-            return;
-        }
-        if (a == Action::Arm) {
-            if (robot().arms > 1 && mode != Mode::Demo) {
-                freezeTool();
-                cancelGrip();
-                active = 1 - active;
-            } else if (mode == Mode::Demo) {
-                mode = Mode::Manual;
-                reset(now);
-            } else
-                guide = !guide;
-            return;
-        }
-        if ((mode != Mode::Manual && mode != Mode::Assist) || paused || !ready())
-            return;
-        auto requested = raw.arms[active];
-        switch (a) {
-        case Action::Left:
-            requested.p.x -= .02f;
-            break;
-        case Action::Right:
-            requested.p.x += .02f;
-            break;
-        case Action::Away:
-            requested.p.y += .02f;
-            break;
-        case Action::Near:
-            requested.p.y -= .02f;
-            break;
-        case Action::Raise:
-            requested.p.z = std::min(.28f, requested.p.z + .05f);
-            break;
-        case Action::Lower:
-            requested.p.z = std::max(.028f, requested.p.z - .05f);
-            break;
-        case Action::Grip:
-            requested.close = requested.close > .5f ? 0 : 1;
-            break;
-        default:
-            return;
-        }
-        cancelGrip();
-        uiMotion = true;
-        setTarget(requested);
+        if (!available())
+            return false;
+        paused = false;
+        tell(Note::None);
+        return true;
     }
-
-    void update(double now, float dt, Input input = {}) {
-        dt = bounded(dt, 0, .05f);
-        if (replay) {
-            stepPlayback(dt);
-            return;
+    bool single() {
+        if (!available() || !paused)
+            return false;
+        budget = std::min(budget + 1, wire::maxSteps);
+        return true;
+    }
+    void manual() {
+        mode = Mode::Direct;
+        custom = nullptr;
+        for (int a = 0; a < robot().arms; ++a)
+            requested.arms[a] = observed(robot(), a, state.arms[a], Space::Joint);
+        requested.action = {};
+    }
+    bool chooseArm(int a) {
+        if (a < 0 || a >= robot().arms || editor.editing)
+            return false;
+        if (mode == Mode::Lift)
+            manual();
+        arm = a;
+        axis = 0;
+        return true;
+    }
+    bool chooseSpace(Space s) {
+        if (editor.editing)
+            return false;
+        if (mode != Mode::Direct || custom)
+            manual();
+        auto target = observed(robot(), arm, state.arms[arm], s);
+        return set(target);
+    }
+    bool set(const Target& target) {
+        if (editor.editing || fault || mode != Mode::Direct || custom)
+            return false;
+        Arm test;
+        if (!solve(robot(), arm, target, test)) {
+            tell(Note::Bounds, 1.2f);
+            return false;
         }
-        if (stopped())
-            return;
-        if (mode == Mode::Demo && !paused && state.time() >= demoDuration) {
-            reset(now, true);
-            return;
+        goal() = target;
+        return true;
+    }
+    bool delta(int joint, float amount) {
+        if (joint < 0 || joint >= robot().dof(arm))
+            return false;
+        if (goal().space != Space::Joint && !chooseSpace(Space::Joint))
+            return false;
+        auto t = goal();
+        auto range = robot().limitAt(arm, joint);
+        t.joints[joint] = bounded(t.joints[joint] + amount, range.low, range.high);
+        return set(t);
+    }
+    bool nudge(Vec offset, Quat rotation = {}) {
+        if (goal().space == Space::Joint && !chooseSpace(Space::Tool))
+            return false;
+        auto t = goal();
+        t.p += offset;
+        t.r = rotation * t.r;
+        return set(t);
+    }
+    bool grip(float amount) {
+        auto t = goal();
+        t.close = unit(amount);
+        return set(t);
+    }
+    bool algorithm(Mode next, const Policy* policy = nullptr) {
+        if (!available())
+            return false;
+        if (next == Mode::Host && (!host || !link.plugin)) {
+            tell(Note::NoPolicy);
+            return false;
         }
-        if (!paused && ready())
-            manual(input);
+        if (next == Mode::Lift && !lift.ready(input())) {
+            tell(Note::NoObject);
+            return false;
+        }
+        if (next == Mode::Direct)
+            manual();
+        mode = next;
+        custom = policy;
+        requested.action = {};
+        return true;
+    }
+    Command sample() const {
+        if (mode == Mode::Lift)
+            return lift.sample(input());
+        return (custom ? custom : &direct)->sample(input());
+    }
+    bool validate(const Command& c) const {
+        Arm dest;
+        for (int a = 0; a < robot().arms; ++a)
+            if (!solve(robot(), a, c.arms[a], dest))
+                return false;
+        return validAction(world(), c.action);
+    }
+    void update(double now, float elapsed) {
+        clock = now;
+        if (now > noticeUntil)
+            note = Note::None;
+        if (fault)
+            return;
+        if (!paused && available()) {
+            remainder += bounded(elapsed, 0, .05f);
+            int steps = int(remainder / double(physicsDt));
+            remainder -= steps * double(physicsDt);
+            budget = std::min(wire::maxSteps * 2, budget + steps);
+        }
         if (host) {
-            if (link.update(now, mode, active, !paused, engaged || uiMotion, target)) {
-                auto prev = state.step;
-                state = link.last;
-                score.observe(state, float(state.step - prev) * physicsDt);
-                if (mode == Mode::Demo)
-                    target = policy(mode).sample(robot(), state, raw, active);
-                archive();
-            }
-            if (stopped())
-                cancelGrip();
-            return;
-        }
-        if (paused)
-            return;
-        accumulator += dt;
-        while (accumulator + 1.e-9 >= physicsDt) {
-            if (mode == Mode::Demo)
-                target = policy(mode).sample(robot(), state, raw, active);
-            if (!physics.advance(target)) {
-                fault = true;
-                cancelGrip();
+            auto cmd = sample();
+            if (!validate(cmd)) {
+                stopInput();
+                tell(Note::Bounds);
                 return;
             }
-            state = physics.state();
-            score.observe(state, physicsDt);
-            accumulator -= physicsDt;
+            if (link.update(now, budget, arm, mode == Mode::Host, cmd, body))
+                state = link.last;
+            if (link.phase == Connection::Phase::Lost ||
+                link.phase == Connection::Phase::Mismatch ||
+                link.phase == Connection::Phase::Rejected) {
+                if (!paused || mode != Mode::Direct) {
+                    hold();
+                    manual();
+                    tell(Note::Disconnected);
+                }
+            }
+        } else {
+            while (budget > 0) {
+                auto cmd = sample();
+                if (!validate(cmd)) {
+                    hold();
+                    manual();
+                    tell(Note::Bounds);
+                    return;
+                }
+                if (!local->advance(cmd)) {
+                    fail();
+                    return;
+                }
+                state = local->state();
+                --budget;
+            }
         }
-        archive();
+        if (mode == Mode::Lift && lift.finished(state)) {
+            hold();
+            manual();
+            tell(Note::Paused);
+        }
     }
 };
 } // namespace pr

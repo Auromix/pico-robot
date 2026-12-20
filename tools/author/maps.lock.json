@@ -1,0 +1,217 @@
+{
+  "license": "CC0-1.0",
+  "panorama": {
+    "sha256": "0195a71dd38c0528140b810063125f926b33b1d7f47f6edd0ebc350b4f28438d",
+    "size": 25272079,
+    "page": "https://polyhaven.com/a/shanghai_riverside",
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/4k/shanghai_riverside_4k.hdr",
+    "output": "textures/sky.jpg",
+    "output_sha256": "66370c9cc144668b165ded3d7483cceb7950a0616c6e989f5b05555b90c28be2"
+  },
+  "maps": {
+    "pbr/Marble001_normal.jpg": {
+      "sha256": "18e861a239f679af261c0a14cd0ed088d84595b45f2877b6476f0c0f1e3a4a9b",
+      "size": 1346056,
+      "page": "https://ambientcg.com/view?id=Marble001",
+      "url": "https://ambientcg.com/get?file=Marble001_1K-JPG.zip",
+      "member": "Marble001_1K-JPG_NormalGL.jpg"
+    },
+    "pbr/Marble001_rough.jpg": {
+      "sha256": "2b83bb56f640a164676fbb5ade3324bf1270186556f3356aa07e1b070cc50af5",
+      "size": 660777,
+      "page": "https://ambientcg.com/view?id=Marble001",
+      "url": "https://ambientcg.com/get?file=Marble001_1K-JPG.zip",
+      "member": "Marble001_1K-JPG_Roughness.jpg"
+    },
+    "pbr/Travertine006_normal.jpg": {
+      "sha256": "224b7ba8220f49e1437d8339a30458bcabd2152f812c93c144b5f0eddb49682a",
+      "size": 901569,
+      "page": "https://ambientcg.com/view?id=Travertine006",
+      "url": "https://ambientcg.com/get?file=Travertine006_1K-JPG.zip",
+      "member": "Travertine006_1K-JPG_NormalGL.jpg"
+    },
+    "pbr/Travertine006_rough.jpg": {
+      "sha256": "5e77524f7cfbd9f75f439d76a66e008942134d7be99b10fa0c11a21fdbe09df5",
+      "size": 640806,
+      "page": "https://ambientcg.com/view?id=Travertine006",
+      "url": "https://ambientcg.com/get?file=Travertine006_1K-JPG.zip",
+      "member": "Travertine006_1K-JPG_Roughness.jpg"
+    },
+    "pbr/american_walnut_veneer_normal.jpg": {
+      "sha256": "f54890d8dd352c8668d643adaa0ad66bd5a3b62995198b7dfb518fa59efebca2",
+      "size": 414945,
+      "page": "https://polyhaven.com/a/american_walnut_veneer",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/american_walnut_veneer/american_walnut_veneer_nor_gl_1k.jpg"
+    },
+    "pbr/american_walnut_veneer_rough.jpg": {
+      "sha256": "a13cd23228a4cb1bf0e342b4602d636123699cde61a2ff16bec1ce45a33ac62e",
+      "size": 691712,
+      "page": "https://polyhaven.com/a/american_walnut_veneer",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/american_walnut_veneer/american_walnut_veneer_rough_1k.jpg"
+    },
+    "pbr/brown_leather_normal.jpg": {
+      "sha256": "506a0b7650c2dea285e247f26ed2d0d6ec38fc10dd584359f0d203e9c082236d",
+      "size": 863280,
+      "page": "https://polyhaven.com/a/brown_leather",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_nor_gl_1k.jpg"
+    },
+    "pbr/brown_leather_rough.jpg": {
+      "sha256": "f9739ef2da2e3d17b9ec253f5042f61b10dc10f3ae28f6cf6491650d3d1b0ca3",
+      "size": 686142,
+      "page": "https://polyhaven.com/a/brown_leather",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_rough_1k.jpg"
+    },
+    "pbr/hessian_380_normal.jpg": {
+      "sha256": "3994fd74148cb413892edd08155976497b3e7e15a403a182f07325a6b1e7be1a",
+      "size": 1076074,
+      "page": "https://polyhaven.com/a/hessian_380",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_nor_gl_1k.jpg"
+    },
+    "pbr/hessian_380_rough.jpg": {
+      "sha256": "a828755c5ddc9af0697eeed46427c5145df1dea5f1e2839f643156a285282fed",
+      "size": 956823,
+      "page": "https://polyhaven.com/a/hessian_380",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_rough_1k.jpg"
+    },
+    "pbr/leaves_normal.jpg": {
+      "sha256": "e0fe090ff7a511729c9bbe59df7288b400430fdab178529443dec75e0f06007d",
+      "size": 127232,
+      "page": "https://polyhaven.com/a/potted_plant_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_nor_gl_1k.jpg"
+    },
+    "pbr/leaves_rough.jpg": {
+      "sha256": "ac8959f70c0e91e77f3cd6fd3f73578b8aed64ac6c33fc34ac027a4e88276960",
+      "size": 102396,
+      "page": "https://polyhaven.com/a/potted_plant_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_rough_1k.jpg"
+    },
+    "pbr/plastered_wall_normal.jpg": {
+      "sha256": "504e1f7baf4b68714c64b6670e7954bebe99efe31c49f7ce5a2089e4b76023b5",
+      "size": 1072153,
+      "page": "https://polyhaven.com/a/plastered_wall",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_nor_gl_1k.jpg"
+    },
+    "pbr/plastered_wall_rough.jpg": {
+      "sha256": "844aaa32fda1130262ad8a50084aec7bd5ebce272c8af5e6ba076734beedcd66",
+      "size": 387134,
+      "page": "https://polyhaven.com/a/plastered_wall",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_rough_1k.jpg"
+    },
+    "pbr/poly_wool_herringbone_normal.jpg": {
+      "sha256": "314ac7c1b7c101a48106e05199bfdb24e33671e58a6ccb334249b441d8e8ac98",
+      "size": 1045151,
+      "page": "https://polyhaven.com/a/poly_wool_herringbone",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_nor_gl_1k.jpg"
+    },
+    "pbr/poly_wool_herringbone_rough.jpg": {
+      "sha256": "028b4fb92c322a31b5374171f62f43af2cfd6a012748be175fd44dbf1109903c",
+      "size": 857426,
+      "page": "https://polyhaven.com/a/poly_wool_herringbone",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_rough_1k.jpg"
+    },
+    "pbr/rough_linen_normal.jpg": {
+      "sha256": "e2402166d1a489f7414814e69e1836ab672aa24e30bec2d41fea356f81687e53",
+      "size": 916843,
+      "page": "https://polyhaven.com/a/rough_linen",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_nor_gl_1k.jpg"
+    },
+    "pbr/rough_linen_rough.jpg": {
+      "sha256": "734ad6718841a6e296aacaa6e9ee2e1686eed5f62bb8d71c915c5605e162bcb4",
+      "size": 1083725,
+      "page": "https://polyhaven.com/a/rough_linen",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_rough_1k.jpg"
+    },
+    "pbr/wood_floor_normal.jpg": {
+      "sha256": "452247f0d0d1b7fc7f8324ff3b6ed60bcc6de1405f4284eeb8d9bce90d4939c2",
+      "size": 423303,
+      "page": "https://polyhaven.com/a/wood_floor",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor/wood_floor_nor_gl_1k.jpg"
+    },
+    "pbr/wood_floor_rough.jpg": {
+      "sha256": "061f1e1293251b2d28c76e3fac1ea9452b0e8648bb8f9b3728e09db386166e5c",
+      "size": 527754,
+      "page": "https://polyhaven.com/a/wood_floor",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor/wood_floor_rough_1k.jpg"
+    },
+    "pbr/wool_boucle_normal.jpg": {
+      "sha256": "2cc13a2be4d0bb942a59a86d613665c0d24ff201560daa4d841cee597af0c752",
+      "size": 1266355,
+      "page": "https://polyhaven.com/a/wool_boucle",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wool_boucle/wool_boucle_nor_gl_1k.jpg"
+    },
+    "pbr/wool_boucle_rough.jpg": {
+      "sha256": "f09f24bd26378b03bb798d4b75010ac8cc0fd1e4b858959e97e6d8d74fa3f6d8",
+      "size": 1272361,
+      "page": "https://polyhaven.com/a/wool_boucle",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wool_boucle/wool_boucle_rough_1k.jpg"
+    },
+    "textures/Marble001.jpg": {
+      "sha256": "953f608af2db75ad55d041bca4626a5a8255eeeb2e7cd18fd2467921b011e90a",
+      "size": 687896,
+      "page": "https://ambientcg.com/view?id=Marble001",
+      "url": "https://ambientcg.com/get?file=Marble001_1K-JPG.zip",
+      "member": "Marble001_1K-JPG_Color.jpg"
+    },
+    "textures/Travertine006.jpg": {
+      "sha256": "51cd970b05b4a474d95a8c4a992810ef199c3265676cf137b8c7226e3748cea7",
+      "size": 1433430,
+      "page": "https://ambientcg.com/view?id=Travertine006",
+      "url": "https://ambientcg.com/get?file=Travertine006_1K-JPG.zip",
+      "member": "Travertine006_1K-JPG_Color.jpg"
+    },
+    "textures/american_walnut_veneer.jpg": {
+      "sha256": "10d983003bb686db4af3d35d91197fdb6144dcd15d3dcea2ef315600f51b1af5",
+      "size": 579182,
+      "page": "https://polyhaven.com/a/american_walnut_veneer",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/american_walnut_veneer/american_walnut_veneer_diff_1k.jpg"
+    },
+    "textures/brown_leather.jpg": {
+      "sha256": "7e9e1d6566d1fd91d4ceb4966c4820361e85d53a7a828b6bab3b2a093a876cd1",
+      "size": 503348,
+      "page": "https://polyhaven.com/a/brown_leather",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_albedo_1k.jpg"
+    },
+    "textures/hessian_380.jpg": {
+      "sha256": "5727302df3a9c845e6320ff186ac13fc7d0f1ffcd6fda71667e808e09379fe6f",
+      "size": 944914,
+      "page": "https://polyhaven.com/a/hessian_380",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/hessian_380/hessian_380_diff_1k.jpg"
+    },
+    "textures/leaves.jpg": {
+      "sha256": "3643dce6e6c0a9f40129bd837ec1a11802e8f43ea43cb29e58219d82e0ac632b",
+      "size": 167700,
+      "page": "https://polyhaven.com/a/potted_plant_02",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/potted_plant_02/potted_plant_02_leaves_diff_1k.jpg"
+    },
+    "textures/plastered_wall.jpg": {
+      "sha256": "73312ebb6eabc8e0a55addd8a82a8924bcd1e717b9488a887cc77f14b6ea554e",
+      "size": 617080,
+      "page": "https://polyhaven.com/a/plastered_wall",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/plastered_wall/plastered_wall_diff_1k.jpg"
+    },
+    "textures/poly_wool_herringbone.jpg": {
+      "sha256": "fd889a46f617efd331e522e36b8ad2548e16e1cb018c001872f17537d7666af5",
+      "size": 942966,
+      "page": "https://polyhaven.com/a/poly_wool_herringbone",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/poly_wool_herringbone/poly_wool_herringbone_diff_1k.jpg"
+    },
+    "textures/rough_linen.jpg": {
+      "sha256": "04897d7611d7390ddf5b2c6f7273f448dfc48341fdbd1f4f207fa30b331d7f57",
+      "size": 835801,
+      "page": "https://polyhaven.com/a/rough_linen",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rough_linen/rough_linen_diff_1k.jpg"
+    },
+    "textures/wood_floor.jpg": {
+      "sha256": "2a1c07687b6dbb214c4b9213739c6d92d425f1f0fc8ab3ac157f105d78240789",
+      "size": 734493,
+      "page": "https://polyhaven.com/a/wood_floor",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wood_floor/wood_floor_diff_1k.jpg"
+    },
+    "textures/wool_boucle.jpg": {
+      "sha256": "fee39653b3c78efe89636508f2c10ceb38ecb10c0d735ae8dd4e9935cf26540e",
+      "size": 1284379,
+      "page": "https://polyhaven.com/a/wool_boucle",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/wool_boucle/wool_boucle_diff_1k.jpg"
+    }
+  }
+}

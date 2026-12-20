@@ -1,0 +1,668 @@
+{
+  "galbot_g1": {
+    "folder": "gal",
+    "repository": "GalaxyGeneralRobotics/galbot_one_golf_description",
+    "revision": "b311f5ca1acf506e9b7026397e2c74fb2db11df6",
+    "files": {
+      "LICENSE": {
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "size": 11358,
+        "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+      },
+      "meshes/visual/chassis/chassis.glb": {
+        "sha256": "eb3718351f047124ebb4a0626d2302d5ca700391f3b0dec173c0674f63431ddb",
+        "size": 1304228,
+        "blob": "89fb35621e90f2c23acfba0ad3a80a0de9936bd6"
+      },
+      "meshes/visual/components/omniwheel_10.glb": {
+        "sha256": "18a82a011868a5330d05e7560ca4d19dff629d6ce47f4f6db613a49f581c6139",
+        "size": 797684,
+        "blob": "9a6a10c7eaa3fea78c4b306707de2a189fdb016e"
+      },
+      "meshes/visual/end_effectors/galbot_gripper/base_link.glb": {
+        "sha256": "565027a843ee8175ce773bb7080fd39a817c8996b7d997f7e454fe537d03c6ec",
+        "size": 182308,
+        "blob": "1f7c6ff0bec9feeee1871d108ef295d5d6a50ac3"
+      },
+      "meshes/visual/end_effectors/galbot_gripper/flange.glb": {
+        "sha256": "3aa8386e2c1e3771053a8aead456437c467a41a95fa23022770c72a1c7f8c850",
+        "size": 10160,
+        "blob": "8bcc211e2000928978ceb5b11553162660344077"
+      },
+      "meshes/visual/end_effectors/galbot_gripper/link1.glb": {
+        "sha256": "536a6d56f365edeb6a72875cd382aa2431c02473472c9c6d28c9a0ab2f20a436",
+        "size": 112592,
+        "blob": "8bce796a3e0c8fd99153608accabf3a64a87a4f3"
+      },
+      "meshes/visual/end_effectors/galbot_gripper/link2.glb": {
+        "sha256": "ae902a00f931315b700e62071750893670ed1efe92db8ccd494a9c919096304b",
+        "size": 101548,
+        "blob": "cc191b9e40d4fcbc67059e62ef1b592e4eb3170f"
+      },
+      "meshes/visual/end_effectors/galbot_gripper/link3.glb": {
+        "sha256": "4293eee91201fb29c77c4fb75c13cd50f47bd27f3b20d6c46065ebe56aaddd1e",
+        "size": 84280,
+        "blob": "e7d1b6e59a3e5ef7428350c21548039b4d6f6a0a"
+      },
+      "meshes/visual/end_effectors/galbot_gripper/link3_right.glb": {
+        "sha256": "e74571b4b97d5e7f4ff929758131136bc2a254eaa34019e5b8d8bf961e4bd08c",
+        "size": 83112,
+        "blob": "dd334a34b0ea089fd8a6bcef26b5150b461c8d4b"
+      },
+      "meshes/visual/head/head_link2.glb": {
+        "sha256": "55134598690a92ba500bec92e79412710a8c8de4ff748e0460e89d7a2a23116c",
+        "size": 311868,
+        "blob": "376142984ff689c0f71e9ae960171489d14570f9"
+      },
+      "meshes/visual/left_arm/d405_stand_left.glb": {
+        "sha256": "40c7d12330b323cedca3faf30b1732a0fc08a5fa1686c33f8bca67fecc11bdfe",
+        "size": 55744,
+        "blob": "e231e759ef39f1faec24475826f8beb937485ed9"
+      },
+      "meshes/visual/left_arm/link1_left.glb": {
+        "sha256": "480a03dee1f180ce749806093cf21b2ccb7e4437afa2dfd41780d9e1c530acb8",
+        "size": 129944,
+        "blob": "4c148500b4980dcbc7b3bcbf67de4954db81b547"
+      },
+      "meshes/visual/left_arm/link2_left.glb": {
+        "sha256": "6a1b4f0142163328298e156ba4d8616fb1530f4a743268a0dad0c523c3f90d68",
+        "size": 357380,
+        "blob": "6a106ed2b2a71ca17b9f47502dd25bd51f579f13"
+      },
+      "meshes/visual/left_arm/link3_left.glb": {
+        "sha256": "be7e92d5b1b01f8e18ed8dbd854b8b0b02cea583256846171996cac81d118a43",
+        "size": 145552,
+        "blob": "0c5bc2edb18ab4b9bfe4bcdc0dfe089f87657040"
+      },
+      "meshes/visual/left_arm/link4_left.glb": {
+        "sha256": "d09f69c4d34f7f9a32b2d990660eabe4f2b2bed4f448f21efb9ea7684816a26f",
+        "size": 143824,
+        "blob": "56ddcef80dfab5b5771d93b6bbd0035ce25161d1"
+      },
+      "meshes/visual/left_arm/link5_left.glb": {
+        "sha256": "3998786e23a13cf990c76748ed6d06687087fa81e57bfbf1dcd2ea0c54fb4982",
+        "size": 446596,
+        "blob": "8777ebbdf4fa091c7a2767a0e6f22a7e59333e4f"
+      },
+      "meshes/visual/left_arm/link6_left.glb": {
+        "sha256": "682ed105a3d8dd62d25562f5798a75cbb53804d818b593a14585cb81b344c871",
+        "size": 54116,
+        "blob": "52fc8a8dc5ef0f52a9ca943e9d4c824001253c75"
+      },
+      "meshes/visual/left_arm/link7_left.glb": {
+        "sha256": "da8e3df204e1f609d59ee37564302242ce9ea8bcf7b7cc1284d8d6249a48c687",
+        "size": 419364,
+        "blob": "9fa1413c8cda19458ccc9ee952ad1da0a56d36da"
+      },
+      "meshes/visual/leg/leg1.glb": {
+        "sha256": "f5f2e9d43878966c94f7ed4e932d57019eb29e0e2cf112f816b5964538d64ec0",
+        "size": 92180,
+        "blob": "190a3c0ce6cdd1582f6ea361ba5095b0f7ddbb8c"
+      },
+      "meshes/visual/leg/leg2.glb": {
+        "sha256": "d16ddc2f0b1a6662ef1b8627836ee7331c638d743e9b064834c712cd697b7dac",
+        "size": 255500,
+        "blob": "52794161f4c664252f8aadfdf2439ee1c1d13a85"
+      },
+      "meshes/visual/leg/leg3.glb": {
+        "sha256": "cccd57820fc8355c6966ef460a18fda29ec3ed78eaf02e19b86118aa463af612",
+        "size": 69264,
+        "blob": "611c10d3b74b62d34471ba5c98576c335798625d"
+      },
+      "meshes/visual/leg/leg4.glb": {
+        "sha256": "e939c3c3b272f04fe8b5103ff2b4eafaca412667936beea266ce883cd8176786",
+        "size": 25192,
+        "blob": "af7b98c8095172fb86d2a603481857c10cd35350"
+      },
+      "meshes/visual/right_arm/d405_stand_right.glb": {
+        "sha256": "40c7d12330b323cedca3faf30b1732a0fc08a5fa1686c33f8bca67fecc11bdfe",
+        "size": 55744,
+        "blob": "e231e759ef39f1faec24475826f8beb937485ed9"
+      },
+      "meshes/visual/right_arm/link1_right.glb": {
+        "sha256": "f4908722471eea732f5db757387bec900353f1cdf94f063ca12c7950beb9ff61",
+        "size": 129496,
+        "blob": "3906751563798ce1d8767a973e9699ec3ef998e2"
+      },
+      "meshes/visual/right_arm/link2_right.glb": {
+        "sha256": "c687081206e9d5fa9bd3b6394b1f6d69a2a418d552f660f430a690aee1fd1aea",
+        "size": 26480,
+        "blob": "efae6b2962eb25654cb2b56a69f6b70636fa840a"
+      },
+      "meshes/visual/right_arm/link3_right.glb": {
+        "sha256": "6db98af5b33180393d4264f78867ac9d4b8b82a20563ef77cf869dc3ac8f6ed4",
+        "size": 145104,
+        "blob": "92f8a92d62ab7087dd726261b8697d005dac5765"
+      },
+      "meshes/visual/right_arm/link4_right.glb": {
+        "sha256": "262715d44cb6d1c5407d57e7d652052daa5647427d51b01ca53f8393f924b776",
+        "size": 143012,
+        "blob": "f1f173231cd332f63bb4710697da167d0d733906"
+      },
+      "meshes/visual/right_arm/link5_right.glb": {
+        "sha256": "3998786e23a13cf990c76748ed6d06687087fa81e57bfbf1dcd2ea0c54fb4982",
+        "size": 446596,
+        "blob": "8777ebbdf4fa091c7a2767a0e6f22a7e59333e4f"
+      },
+      "meshes/visual/right_arm/link6_right.glb": {
+        "sha256": "153c11b2076fd403af668490f295533c03c8263ceb9d01a06b0c75e114a13b79",
+        "size": 53668,
+        "blob": "5901db330e59f77a83d7e9ba73779c17e3209793"
+      },
+      "meshes/visual/right_arm/link7_right.glb": {
+        "sha256": "7a304d7d37ae110fd459793c3cd6f6d1eaf80f5c6f5325b5f2fccd591f9d8fad",
+        "size": 418204,
+        "blob": "63f67b0294032f88e54f88553f87f860232b3aec"
+      },
+      "meshes/visual/sensors/mid360/mid360.glb": {
+        "sha256": "b957bd7e5ee99e5dfe7a75d065d7f291d9b28cc03d94ac35907540a4a47d2d21",
+        "size": 140332,
+        "blob": "4d1b5de21a4e1cf091457921def3ccc373b2e9f3"
+      },
+      "meshes/visual/sensors/realsense/d405.glb": {
+        "sha256": "2c5d0b7a8887ce46bd0ab1ceb957eacdb8c2742900fc2f41ca513930a49eaa5b",
+        "size": 200604,
+        "blob": "f9ba1dc378f1b836b120539611e931decbde6e9e"
+      },
+      "meshes/visual/torso/torso.glb": {
+        "sha256": "e01f3e9d63e98ca3cb68e01b3c70447b1f6fb546f7d4fadbfe511ff1ceb2b452",
+        "size": 2088112,
+        "blob": "950137b15f5453d19e6f6e110883fc66a621942e"
+      },
+      "urdf/galbot_one_golf.urdf": {
+        "sha256": "e82242277166c3e49e2a299e664a8b4e511312bcd3d1120d5791637558deb57b",
+        "size": 94494,
+        "blob": "94198836d5e506e66be13de3414ba511ae5db799"
+      }
+    }
+  },
+  "unitree_g1": {
+    "folder": "unitree",
+    "repository": "unitreerobotics/unitree_ros",
+    "revision": "37e8cf528f1e2bded0cd615b63b7b66b6881b3cc",
+    "files": {
+      "LICENSE": {
+        "sha256": "84aac59fd3246e3ddc49d1387644e8fcf43b0def4f0b9fe687f372e90446df2d",
+        "size": 1558,
+        "blob": "6dfdadaa90baa4f7bea7400d3c4e8b9c784ae37f"
+      },
+      "robots/g1_description/g1_29dof_mode_15_with_dex1_1.urdf": {
+        "sha256": "1a0a4f493d6686cd93952d8e67d6144d4c337929151c745e0440b8a28f08ed1a",
+        "size": 39706,
+        "blob": "de1f78d51bb5260393731d61fb83dd232c9ead5a"
+      },
+      "robots/g1_description/meshes/Dex1_base_link.STL": {
+        "sha256": "03f1cb02f94d6b280953f6c5a10da2eab6220ea5c301408d3c4decca66c8cdad",
+        "size": 2824984,
+        "blob": "36bd5096362394cfcc2fea809932588d7f0e98fd"
+      },
+      "robots/g1_description/meshes/Dex1_finger_link_1.STL": {
+        "sha256": "7cd2ff199556e3955547a34c75ed9ea777fb7d704fc98e7318d0f67e4aaedf5a",
+        "size": 313884,
+        "blob": "ab7c48af1d013ee2928d9afa4784c5b50eec275e"
+      },
+      "robots/g1_description/meshes/Dex1_finger_link_2.STL": {
+        "sha256": "e8297ce8184c64d34d70cd9d6c7b583fba6a3adae2075523e97fb956ada65eb3",
+        "size": 313884,
+        "blob": "e3dda4bef646f27bf6692078c15fd62c389fcc2b"
+      },
+      "robots/g1_description/meshes/head_link.STL": {
+        "sha256": "005fb67fbd3eff94aa8bf4a6e83238174e9f91b6721f7111594322f223724411",
+        "size": 932784,
+        "blob": "2ee5fba15de3ccd4c31774bc7a66de7aeefab770"
+      },
+      "robots/g1_description/meshes/left_ankle_pitch_link.STL": {
+        "sha256": "d49e3abc6f5b12e532062cd575b87b5ef40cd2a3fc18f54a1ca5bba4f773d51d",
+        "size": 71184,
+        "blob": "69de8490184afc698f633e34bb74e65351bd4689"
+      },
+      "robots/g1_description/meshes/left_ankle_roll_link.STL": {
+        "sha256": "c4092af943141d4d9f74232f3cfa345afc6565f46a077793b8ae0e68b39dc33f",
+        "size": 653384,
+        "blob": "8864e9f98103190883d1ba027aba5469925f2bca"
+      },
+      "robots/g1_description/meshes/left_elbow_link.STL": {
+        "sha256": "fa752198accd104d5c4c3a01382e45165b944fbbc5acce085059223324e5bed3",
+        "size": 88784,
+        "blob": "1a96d99ba469960173129084ab6dd3bf8a732a71"
+      },
+      "robots/g1_description/meshes/left_hip_pitch_link.STL": {
+        "sha256": "4725168105ee768ee31638ef22b53f6be2d7641bfd7cfefe803488d884776fa4",
+        "size": 181684,
+        "blob": "5b751c767ecf03b29c707b19f1faf5367e8d33d2"
+      },
+      "robots/g1_description/meshes/left_hip_roll_link.STL": {
+        "sha256": "91f25922ee8a7c3152790051bebad17b4d9cd243569c38fe340285ff93a97acf",
+        "size": 192184,
+        "blob": "778437ffe61731915fa4cb7cf2390e9cbe738c43"
+      },
+      "robots/g1_description/meshes/left_hip_yaw_link.STL": {
+        "sha256": "a16d88aa6ddac8083aa7ad55ed317bea44b1fa003d314fba88965b7ed0f3b55b",
+        "size": 296284,
+        "blob": "383093ab96ed3a099ab79f5d6ed144fc0b7067a9"
+      },
+      "robots/g1_description/meshes/left_knee_link.STL": {
+        "sha256": "8d92b9e3d3a636761150bb8025e32514c4602b91c7028d523ee42b3e632de477",
+        "size": 854884,
+        "blob": "f2e98e54e8f1980eb62ad25c7a838044c23bbadf"
+      },
+      "robots/g1_description/meshes/left_shoulder_pitch_link.STL": {
+        "sha256": "f0d1cfd02fcf0d42f95e678eeca33da3afbcc366ffba5c052847773ec4f31d52",
+        "size": 176784,
+        "blob": "e698311fb12d3f22f018b668c40dab667c39b8d3"
+      },
+      "robots/g1_description/meshes/left_shoulder_roll_link.STL": {
+        "sha256": "fb9df21687773522598dc384f1a2945c7519f11cbc8bd372a49170316d6eee88",
+        "size": 400284,
+        "blob": "80bca84aca41137f8270fb35e263dcc5d9658e43"
+      },
+      "robots/g1_description/meshes/left_shoulder_yaw_link.STL": {
+        "sha256": "1aa97e9748e924336567992181f78c7cd0652fd52a4afcca3df6b2ef6f9e712e",
+        "size": 249184,
+        "blob": "281e699055ffafe094f52a440547eb4b64f83bfa"
+      },
+      "robots/g1_description/meshes/left_wrist_pitch_link_5010.STL": {
+        "sha256": "65c91c4681228f28ccb73d9fc7e853bc1c857da199352321e834e15f2cd7a7d4",
+        "size": 91784,
+        "blob": "15acf5f54deb880a1a7efce20a3e6ca5b90d64e9"
+      },
+      "robots/g1_description/meshes/left_wrist_roll_link_5010.STL": {
+        "sha256": "b5be0d8d17b6db9f74323049ce6a0b8a7d95b2434a34805650cc22050f4992dd",
+        "size": 899184,
+        "blob": "6e246bc744f4d9c42d86cecab4076e4d6063087c"
+      },
+      "robots/g1_description/meshes/left_wrist_yaw_link_5010.STL": {
+        "sha256": "d020b9ef67b0899c98b77029d8de80a820c16dba0b7611d0cd7f85033d9241f1",
+        "size": 682184,
+        "blob": "c3adcf4cc9be9639b8c0c777f1b3f0f3e4f319b5"
+      },
+      "robots/g1_description/meshes/logo_link.STL": {
+        "sha256": "8571a0a19bc4916fa55f91449f51d5fdefd751000054865a842449429d5f155b",
+        "size": 243384,
+        "blob": "e9792098504b64b359fbffa983373e5e6fa1b50a"
+      },
+      "robots/g1_description/meshes/pelvis_ver0529.STL": {
+        "sha256": "9a249feb95d632aa648cd07757b2ccce6da36723875e7630fa75d66a4ae8f036",
+        "size": 1751184,
+        "blob": "7632b836327adb40b07ec9e043128fb16a83cf46"
+      },
+      "robots/g1_description/meshes/right_ankle_pitch_link.STL": {
+        "sha256": "15be426539ec1be70246d4d82a168806db64a41301af8b35c197a33348c787a9",
+        "size": 71184,
+        "blob": "e77d8a2fe1e5d56fac049833d254d6ffa4f6b350"
+      },
+      "robots/g1_description/meshes/right_ankle_roll_link.STL": {
+        "sha256": "4b66222ea56653e627711b56d0a8949b4920da5df091da0ceb343f54e884e3a5",
+        "size": 653784,
+        "blob": "d4261dd7ccf39dd9c54cad37c1982f1d50e6fccc"
+      },
+      "robots/g1_description/meshes/right_elbow_link.STL": {
+        "sha256": "1be925d7aa268bb8fddf5362b9173066890c7d32092c05638608126e59d1e2ab",
+        "size": 88784,
+        "blob": "f259e3812efb9985d6463c04d3e8a4b53793a699"
+      },
+      "robots/g1_description/meshes/right_hip_pitch_link.STL": {
+        "sha256": "e4f3c99d7f4a7d34eadbef9461fc66e3486cb5442db1ec50c86317d459f1a9c6",
+        "size": 181284,
+        "blob": "998a0a0f5c248b217cf82c5088d6d365d9654ecd"
+      },
+      "robots/g1_description/meshes/right_hip_roll_link.STL": {
+        "sha256": "4c254ef66a356f492947f360dd931965477b631e3fcc841f91ccc46d945d54f6",
+        "size": 192684,
+        "blob": "47b2eebdd36c7289679eebb9583c65a15514e194"
+      },
+      "robots/g1_description/meshes/right_hip_yaw_link.STL": {
+        "sha256": "e479c2936ca2057e9eb2f7dff6c189b7419d7b8484dea0b298cbb36a2a6aa668",
+        "size": 296284,
+        "blob": "371856427c7cc31ae7463c83f00ef6652c72d672"
+      },
+      "robots/g1_description/meshes/right_knee_link.STL": {
+        "sha256": "63c4008449c9bbe701a6e2b557b7a252e90cf3a5abcf54cee46862b9a69f8ec8",
+        "size": 852284,
+        "blob": "76d21a3d81e4e34520c5d6b3f28d7e43c1874364"
+      },
+      "robots/g1_description/meshes/right_shoulder_pitch_link.STL": {
+        "sha256": "24cdb387e0128dfe602770a81c56cdce3a0181d34d039a11d1aaf8819b7b8c02",
+        "size": 176784,
+        "blob": "3f5b4ed47ade68e83f617ef3fd65cb810e9b0e07"
+      },
+      "robots/g1_description/meshes/right_shoulder_roll_link.STL": {
+        "sha256": "962b97c48f9ce9e8399f45dd9522e0865d19aa9fd299406b2d475a8fc4a53e81",
+        "size": 401884,
+        "blob": "179d61753d48b3a55165b81ded2c14e84deb81c2"
+      },
+      "robots/g1_description/meshes/right_shoulder_yaw_link.STL": {
+        "sha256": "a0b76489271da0c72461a344c9ffb0f0c6e64f019ea5014c1624886c442a2fe5",
+        "size": 249984,
+        "blob": "2ba6076a8853edac5e3e17cffd2c256318e88d92"
+      },
+      "robots/g1_description/meshes/right_wrist_pitch_link_5010.STL": {
+        "sha256": "ac1110adfd93a10396bd32bba7b71ded5ccd757405b9e6d3d0b4ff53dea09582",
+        "size": 91784,
+        "blob": "35133de542b6598810702103f65564a02732b79d"
+      },
+      "robots/g1_description/meshes/right_wrist_roll_link_5010.STL": {
+        "sha256": "458d62c3fcb63f526cd258397c7ac88350d50fd444f35646054cb0e2015a2042",
+        "size": 899184,
+        "blob": "34e010219dd9acde2af7022ecb65430a1f435370"
+      },
+      "robots/g1_description/meshes/right_wrist_yaw_link_5010.STL": {
+        "sha256": "fe36d6fe3f09fb0bb27bf3027b4c388110505d3f46678b80afe2e198a5ea7922",
+        "size": 682184,
+        "blob": "cd059e7169cca4f075188961052e0075328dd1f0"
+      },
+      "robots/g1_description/meshes/torso_link_rev_1_0.STL": {
+        "sha256": "11ddb46f2098efbbd8816b1d65893632d8e78be936376c7cdcd6771899ccc723",
+        "size": 2570584,
+        "blob": "8a759a709750ad97e1f372db0ebbff246daedcc1"
+      },
+      "robots/g1_description/meshes/waist_roll_link_rev_1_0.STL": {
+        "sha256": "b67c347a05abc3e8ddae600d98a082bee273bb39f8e651647708b0a7140a8a97",
+        "size": 85884,
+        "blob": "a64f330c592582dc31cdf38f4d08cfff06681c5f"
+      },
+      "robots/g1_description/meshes/waist_yaw_link_rev_1_0.STL": {
+        "sha256": "ec6db442b11f25eed898b5add07940c85d804f300de24dcbd264ccd8be7d554c",
+        "size": 619984,
+        "blob": "0fabb63d37627cb77f64c5d2a46cf25d4acc66fc"
+      }
+    }
+  },
+  "franka": {
+    "folder": "models",
+    "repository": "google-deepmind/mujoco_menagerie",
+    "revision": "c78175e250ba36b0c131b8886bdce64eb77bb22a",
+    "files": {
+      "franka_emika_panda/LICENSE": {
+        "sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9",
+        "size": 10173,
+        "blob": "d9a10c0d8e868ebf8da0b3dc95bb0be634c34bfe"
+      },
+      "franka_emika_panda/assets/finger_0.obj": {
+        "sha256": "215098c0fcdf7192f6c503a37cf49e3efecf8a9e1320f02b17c5584d89cc5b2c",
+        "size": 87872,
+        "blob": "104cf631a225dad6a0bdc8f5cf31dc994c75216f"
+      },
+      "franka_emika_panda/assets/finger_1.obj": {
+        "sha256": "cf239e9aca26bba09dbbf1c544c47d87cfc9a2f0637c8bb786af750b6d4eca44",
+        "size": 64651,
+        "blob": "31364d4804285e0594878adf0972d543453caff1"
+      },
+      "franka_emika_panda/assets/hand_0.obj": {
+        "sha256": "b94aab901086f85df04c019b30f43bf9aa23a7ad0443ec80a8c14662a41cabd2",
+        "size": 9091,
+        "blob": "d211d88e9235bcf0aef55944c0a4dd442e6043bc"
+      },
+      "franka_emika_panda/assets/hand_1.obj": {
+        "sha256": "cd76f7494bb314406a1819c46eb826ee254894f87235714f604a470653d9badb",
+        "size": 121863,
+        "blob": "88e32af1cf1e84c6c1a01506481630393b90b8dc"
+      },
+      "franka_emika_panda/assets/hand_2.obj": {
+        "sha256": "e0f44a71712afa5b98eb20355eff17763d3e2e19f459b2bef19abed3727e64b3",
+        "size": 596001,
+        "blob": "1611d55faf3a901e13e51e499c19d9fff438c7db"
+      },
+      "franka_emika_panda/assets/hand_3.obj": {
+        "sha256": "a431a06d99e88a1b322b3122a01424ee7704daeaad0bc343b90b9604f014ad0c",
+        "size": 902145,
+        "blob": "3fcd6f303523ad716ae56013a9b06acdd8b413d6"
+      },
+      "franka_emika_panda/assets/hand_4.obj": {
+        "sha256": "21f96ef6a8de082e41b1ea9834f1043de359e5d60305541bcb63539581f53bff",
+        "size": 151988,
+        "blob": "0b308459702bf47c8e1a17b60486a6f9c6aa77f2"
+      },
+      "franka_emika_panda/assets/link0_0.obj": {
+        "sha256": "6b9f41a4c203540daaeb7a33cc3d0d6c6a32dc8bba187074eeaf97b3e36b3f9c",
+        "size": 296497,
+        "blob": "49d5e9f85dc38178073cfe0ff0cc007f9e0ea5fc"
+      },
+      "franka_emika_panda/assets/link0_1.obj": {
+        "sha256": "57673d2ee2a9db2e10c8986ae57c56a7c39c012b60fd26d7d8549553b664a5ed",
+        "size": 103978,
+        "blob": "6bce09cfb9561bf387ab052a2ec0d0b514cfa269"
+      },
+      "franka_emika_panda/assets/link0_10.obj": {
+        "sha256": "c9198b9d8534d628d097b0f2b239bb30343353182df098ce0d9db6bc13326848",
+        "size": 343308,
+        "blob": "b1475760a6c8bcd12252f74b55482faaf5202359"
+      },
+      "franka_emika_panda/assets/link0_11.obj": {
+        "sha256": "f0adec78d6677b7799d25121981270e8bfe119b5c18d08a91ee37a54ad75f65c",
+        "size": 22295,
+        "blob": "b4c3117c70af56a581e50a6758c60c2368d211cb"
+      },
+      "franka_emika_panda/assets/link0_2.obj": {
+        "sha256": "1ca435a2a87a9608a146a47955724d43dd7ce10fc3dd3018800aa98f8ba86e05",
+        "size": 590892,
+        "blob": "33fb68f14f85785ce5399a4a2e806ef30aeda624"
+      },
+      "franka_emika_panda/assets/link0_3.obj": {
+        "sha256": "3e9c6334d2b3b47944af3458ee5f20519abc20fe7ee23063bb53405ccab28046",
+        "size": 47588,
+        "blob": "2960c9116f94d3d71caa28efd2a4928997c8edaf"
+      },
+      "franka_emika_panda/assets/link0_4.obj": {
+        "sha256": "215d25789704936120f119c0bc1cc7f68516dd3f8f1df61457b71acac3873f26",
+        "size": 211200,
+        "blob": "5218f67d8acfc17bf5b66b5d340b87ff557dff73"
+      },
+      "franka_emika_panda/assets/link0_5.obj": {
+        "sha256": "9361b104e93743045107aa5b15fb1a0835ba9c1f355aae71f56403cf6a9c33f6",
+        "size": 17023,
+        "blob": "91dd8aff8f2d604d5b19f9d5b4fd9ef90944e740"
+      },
+      "franka_emika_panda/assets/link0_7.obj": {
+        "sha256": "2dc0b8ebbbc80e4c065d71e195adbc384f673438641fac82b07b801b4d2837cb",
+        "size": 30699,
+        "blob": "68bcdf9cee7a61b10bd0b64b45cee82adb8da6c9"
+      },
+      "franka_emika_panda/assets/link0_8.obj": {
+        "sha256": "3b8c436999db5586b8eb47bed2b0aa7de6993868b2681b4c04246eeac42fdb7a",
+        "size": 3263194,
+        "blob": "51f418a02bc35ae501e2243ffff81457c2fc85b4"
+      },
+      "franka_emika_panda/assets/link0_9.obj": {
+        "sha256": "45178f97d2b5da6bce11f610212c4ef7d08c73db33a4fc38e1b7f66b93d023f5",
+        "size": 105629,
+        "blob": "3f809da9d0f0764dfa780b231edf9a0e8f729ce8"
+      },
+      "franka_emika_panda/assets/link1.obj": {
+        "sha256": "51091e776b16babdbe2f3849b5c041f921d1f11dd94ac19a0f1c81abf496fbae",
+        "size": 3274995,
+        "blob": "f49e713092445a09b81f03552acf9e9d1b43b18e"
+      },
+      "franka_emika_panda/assets/link2.obj": {
+        "sha256": "5c9f8e715de52c3eb71b475de35993b3b96081e02abea9f28c414768877fc59b",
+        "size": 3295608,
+        "blob": "a1d5d92c7bf6549927ae704fa98cffeb512ad040"
+      },
+      "franka_emika_panda/assets/link3_0.obj": {
+        "sha256": "ce2da87f51708e11b189249d41401065dabe89a06e251185a06cef4d5ff27178",
+        "size": 3046804,
+        "blob": "039065e91d8e92ed12aed91f3540c36c605197b1"
+      },
+      "franka_emika_panda/assets/link3_1.obj": {
+        "sha256": "2880b7753a7173f38fa87ee21da4dfc7fa7be46fbe07bac5aef9e128513cb118",
+        "size": 65260,
+        "blob": "6ce40eb74eabd150e7a066198f983baf8e8ed042"
+      },
+      "franka_emika_panda/assets/link3_2.obj": {
+        "sha256": "670cff81ae84693769ca4ae658c154cf909d81167e7c8d22b70ea977f2504efa",
+        "size": 83591,
+        "blob": "00f2e27de6e5dbe773f7b056ba722421733bb08e"
+      },
+      "franka_emika_panda/assets/link3_3.obj": {
+        "sha256": "30ede0c812efd0e0b767d134a4eae0b84e0fa407bb6325a5a555e0569b3a3ffd",
+        "size": 457684,
+        "blob": "428533ad0c7ba766f46a8ff572527b277c5b3928"
+      },
+      "franka_emika_panda/assets/link4_0.obj": {
+        "sha256": "443bf6d178177cf347951ecf107ccd10ca444e605e375b67304579e5f948806f",
+        "size": 83486,
+        "blob": "d497e1d381adb44779b39d0273d3ee3e27eb2d3a"
+      },
+      "franka_emika_panda/assets/link4_1.obj": {
+        "sha256": "ca935ec7cc8b3f0e86aa079c76b0b3bf593b1e9830bab0fa7131ac51577c74f0",
+        "size": 3148001,
+        "blob": "32d853f4dc53639324923eadfd6eca1c0c101350"
+      },
+      "franka_emika_panda/assets/link4_2.obj": {
+        "sha256": "c89caf26d379c35bb9e191ee2d91d09ab29ecc792b48d8bc10b39e5b38222175",
+        "size": 455522,
+        "blob": "77b8a6d245b45955ecea73c18c80fffb977f23f6"
+      },
+      "franka_emika_panda/assets/link4_3.obj": {
+        "sha256": "1495d17f45bdb230cf58b0beef9da4e8c9cfe76a3d2d38da89017efe5e093136",
+        "size": 67497,
+        "blob": "5f46aea8f9520cc60387d94fadc241a544de1ec7"
+      },
+      "franka_emika_panda/assets/link5_0.obj": {
+        "sha256": "a3238b8f2af0f2eb66d9fe63dc5d41ac52d5d38507241b5ed10e3cb019ab3e71",
+        "size": 824158,
+        "blob": "b81d9466e2c535ab2c8e1a4d665d3e2d361eedbe"
+      },
+      "franka_emika_panda/assets/link5_1.obj": {
+        "sha256": "9d994bbf83ec241e301b5197a6846da13f2a4a0582edb2c0f76962c5549649d6",
+        "size": 63174,
+        "blob": "902daf327ca4d9388977bdc1f126e40d70945216"
+      },
+      "franka_emika_panda/assets/link5_2.obj": {
+        "sha256": "83b4ffe9f772cd7fe182e98640650eebc899aaf01842656574b0416c90dd40a4",
+        "size": 3856621,
+        "blob": "d598fc55e7da0843f957d664d79a6da3416d68c0"
+      },
+      "franka_emika_panda/assets/link6_0.obj": {
+        "sha256": "0504c70ebf1b284ee8faae7dcb896b8830bc672a6552015dd5dbd121fa031fb9",
+        "size": 157563,
+        "blob": "a1816531102045e49d1bb7e533df8eb1dea2e87f"
+      },
+      "franka_emika_panda/assets/link6_1.obj": {
+        "sha256": "45f7ca77695198b6d86ec2417ad4e42e6275044f0f96266699ee8e1057757ac1",
+        "size": 27106,
+        "blob": "7548d77d2984209889c7fa4c4afc36427783d021"
+      },
+      "franka_emika_panda/assets/link6_10.obj": {
+        "sha256": "365f26c21d10332cab8d8704645cb46930c30b3085956f2d097498c793f24db4",
+        "size": 368502,
+        "blob": "9ff9ebdc5ce9055b2c2b0abb83de8d3fd6a04b83"
+      },
+      "franka_emika_panda/assets/link6_11.obj": {
+        "sha256": "8ae61e08b3ad064f25bbf03b22e59cc15d65883b5a7ce92711aff29df2493901",
+        "size": 32653,
+        "blob": "4fdbfcd4255c063a62f3425ef15ecd03d511978d"
+      },
+      "franka_emika_panda/assets/link6_12.obj": {
+        "sha256": "f28d1bfd62b0244ffd19fb35fe9edefdf583d3c9167db944e87185d919e1d021",
+        "size": 3894,
+        "blob": "e5e59fa4b6d69d7f9133f9761456432c928d6902"
+      },
+      "franka_emika_panda/assets/link6_13.obj": {
+        "sha256": "0a55fa92dccb261d07200e6565fca4c850fd17f0c1ecf38821c0b97d51796c7d",
+        "size": 3798,
+        "blob": "e3e7a2e37284f9c66845b24708b5f3b20216cfd6"
+      },
+      "franka_emika_panda/assets/link6_14.obj": {
+        "sha256": "750ae3ee4781e62e3a045c662195247b03f6642b05aa93104f08258e5f6eba26",
+        "size": 444469,
+        "blob": "3a28c781c3de90a5b23c1d78e1faf357888f5ec7"
+      },
+      "franka_emika_panda/assets/link6_15.obj": {
+        "sha256": "5999c1c2497a004a7c4bbe034cdf13744f839d85ae7a11b1bc386c48a3e642e6",
+        "size": 668552,
+        "blob": "154c260c3664c349a83ea86cec2586368544a5c8"
+      },
+      "franka_emika_panda/assets/link6_16.obj": {
+        "sha256": "551d7a8b37c53e7a152d008b4e36992e5b5abe74a4be18b57ee6319c27def09f",
+        "size": 3675358,
+        "blob": "ef541608c6e1722dc09c3752a06675110fbef7d7"
+      },
+      "franka_emika_panda/assets/link6_2.obj": {
+        "sha256": "e54eee4d8232947ee8af65afd5a067e09dac2da6e7e585cb1dccb65496457da0",
+        "size": 9916,
+        "blob": "6281d594fdad7ea84c116a2d515eca74fe87711d"
+      },
+      "franka_emika_panda/assets/link6_3.obj": {
+        "sha256": "d4f6a25ef32fa1fa4734146981994ee760232cb077c80fea6487d78a077c7f27",
+        "size": 11943,
+        "blob": "212943b17bd21713eab8279ad905b8323d366e09"
+      },
+      "franka_emika_panda/assets/link6_4.obj": {
+        "sha256": "be353480fe71d46f7a96f0a3cbb7e112caaf8d88368826f321a36a253c8749b2",
+        "size": 13846,
+        "blob": "17aff9f4a6d4103e35ae723c927a0749eaa67df3"
+      },
+      "franka_emika_panda/assets/link6_5.obj": {
+        "sha256": "7c87664623c3e1a6cb330db273227a69626dc5e53b4caff1d4ee7911eb3340c6",
+        "size": 11841,
+        "blob": "af8b5cc59cb1c5c9c22993b7f2481b9e6baf63cb"
+      },
+      "franka_emika_panda/assets/link6_6.obj": {
+        "sha256": "8fbc031e0d07b795ebf99115c75223141caaba317cab569159f3d477a7821681",
+        "size": 12597,
+        "blob": "db6f0d570a3f5bbfc52d0e12424f10dd3f79298b"
+      },
+      "franka_emika_panda/assets/link6_7.obj": {
+        "sha256": "7dc5ebb799fe281aab27d6e84e7a4efa0a8e42da2369ec83de3ea3f206f62d73",
+        "size": 4382,
+        "blob": "eb3a586c82ae32cfb63546b83a0d9142fdb8e9af"
+      },
+      "franka_emika_panda/assets/link6_8.obj": {
+        "sha256": "e3f77381817a341030f9dcc4c4aa7c559f80411b453fd87eb0fefecca82151bf",
+        "size": 9131,
+        "blob": "dc28c6d1d77f68a5796234a9702b6aa8776b5b60"
+      },
+      "franka_emika_panda/assets/link6_9.obj": {
+        "sha256": "25a56ea9b02a03b6cb5a81f31c54f54d0185e1a0b3937c37e4289d896e50215a",
+        "size": 17616,
+        "blob": "56421f8d7f1dbc11460641e60fd419c83442de7b"
+      },
+      "franka_emika_panda/assets/link7_0.obj": {
+        "sha256": "04586b0bde011715cfc22072ac72fe0717eb4d4817bcf665987ce6cd88eb2b93",
+        "size": 1362355,
+        "blob": "f87d32aa31656ceb036a4bedfddba0d9378b1336"
+      },
+      "franka_emika_panda/assets/link7_1.obj": {
+        "sha256": "c3f72289f394c9d6749a4a327fb11f05b203c37c95032c92f28019b40ebe7e00",
+        "size": 121358,
+        "blob": "762c0a8583367c5450efcfc74007c80d6b25ae14"
+      },
+      "franka_emika_panda/assets/link7_2.obj": {
+        "sha256": "d2faecedb304d0989040d082410378dc949dbbda23bd18c05134f08aae984db5",
+        "size": 208907,
+        "blob": "2a35c5f8240c9fa0b163e201b01a458e3af8fa08"
+      },
+      "franka_emika_panda/assets/link7_3.obj": {
+        "sha256": "b62d87c4d4bdb7b281ed341d347c39dad0e50bf36aed8ac11d050073701d5f70",
+        "size": 123684,
+        "blob": "8ff85cf7722b24050e56cc4af50eeb24d48eb8c8"
+      },
+      "franka_emika_panda/assets/link7_4.obj": {
+        "sha256": "cb78ccb61fd4ad6c7bff4c4d2e6cb41e1964a5a3e1a28e67c0c6202371cfc018",
+        "size": 85732,
+        "blob": "2cdad2df7a5771fc0a1440992a5738ab9613a1d5"
+      },
+      "franka_emika_panda/assets/link7_5.obj": {
+        "sha256": "099071d3090b51471ba52f4f90814fd3089f4975d196e4d488117073d0bfe491",
+        "size": 226402,
+        "blob": "860d25fc767ed54c5c5ab92981de716a88496dc2"
+      },
+      "franka_emika_panda/assets/link7_6.obj": {
+        "sha256": "99469e2d95ab74ce0292f2f16954c87a8a7dc16652e62e970fe37c94330a81bb",
+        "size": 99900,
+        "blob": "9c00fa0369770bbefdcc6e423b7e99e83aa69b77"
+      },
+      "franka_emika_panda/assets/link7_7.obj": {
+        "sha256": "426c3db8a19373f3dc73d4bec672e948121b2914c10e2e7b9c7ea80643a19e54",
+        "size": 792162,
+        "blob": "19d7b0f6621e64114fc0ca49f87e8ebeade4d713"
+      },
+      "franka_emika_panda/panda.xml": {
+        "sha256": "c047a49f3c770ff2393e2a74f7e0fbd9d99080a305407254f8ff53ac053cde3b",
+        "size": 14386,
+        "blob": "9592be16b71b25b3591d4dc8aadc6343ede3b38b"
+      }
+    }
+  }
+}

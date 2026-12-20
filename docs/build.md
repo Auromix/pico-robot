@@ -1,42 +1,104 @@
-# Build and install
+# Build, preview and install
 
-## Headset
+Run commands from the root of a matching checkout. The APK contains the mobile meshes, textures, physics library and motion models. A headset user can skip the build and [install a signed release](https://github.com/Auromix/pico-robot/releases).
 
-Use a JDK 17 installation, Android SDK Platform 35, Build Tools 35.0.0, Android NDK 27.2.12479018 and CMake 3.22.1. The Gradle wrapper uses 8.10.2. Verify Android SDK licences in your SDK manager. Set JAVA_HOME and ANDROID_HOME for this shell.
+## Companion on macOS or Ubuntu
 
-```sh
-sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-./gradlew :app:assembleDebug
-adb -d install -r -t app/build/outputs/apk/debug/app-debug.apk
-adb -d shell am start -n org.auromix.picorobot/.RobotActivity
-```
-
-The APK targets Android arm64 with an OpenXR runtime supporting OpenGL ES 3. The headset may request guardian confirmation. Complete the device's normal safety prompts. If it sleeps, put it on before testing. USB debugging is only needed for installation, development and the optional USB connection.
-
-The wrapper checks the distribution hash. The Android project downloads a pinned Khronos OpenXR loader AAR from Maven Central, verifies its SHA-256 and uses the headers and binary from the same archive. For a pre-downloaded, matching AAR use `-PopenxrAar=/absolute/path/loader.aar`. Gradle's other dependencies also need to be cached for an offline build.
-
-Debug and production keys are distinct. Android rejects upgrades signed by a different key. Preserve recordings before changing signing keys. Never commit keystores or passwords.
-
-## Host
-
-The Android application has no Python dependency. For host development use a separate Python 3.12 environment.
+Use Python 3.12, a C++20 compiler, CMake, Ninja and Git. On a Mac install the Xcode command line tools. Ubuntu needs `python3.12-venv`, `python3.12-dev`, `build-essential`, `cmake`, `ninja-build` and `zlib1g-dev` for the full suite. The companion itself does not require Unreal, Blender or Android Studio.
 
 ```sh
 python3.12 -m venv .venv
 . .venv/bin/activate
+python -m pip install -U pip
 python -m pip install -e '.[newton,test]'
-python tools/catalog.py --check
-python -m pytest
+pico-robot list
+tools/verify.sh
 ```
 
-The normal host command is `pico-robot serve --usb --warmup all`. When ADB is already managed elsewhere, set up `adb -d reverse tcp:49371 tcp:49371` yourself and omit `--usb`. A local service binds only 127.0.0.1. ADB access grants broad debugging privileges. Use only a trusted host and revoke authorisation when done.
+The extension in `host/native` compiles the same kinematics as the app. Reinstall the package after rebuilding a robot catalog or changing shared C++ headers. The complete test script temporarily listens on port 49371. Stop any existing companion first.
 
-## C++ without Android
+For a linked headset, put Android platform-tools on `PATH` and authorize USB debugging on the headset. With a single USB headset connected, run
 
 ```sh
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
+adb devices -l
+pico-robot serve --usb --warmup all --policy pico_robot.policies.scan:create
 ```
 
-The native client and protocol tests support macOS and Linux with a C++17 compiler. The command-line integration test uses POSIX sockets.
+Wait for `127.0.0.1:49371`. The first run can compile Warp kernels before the server starts. Choose **Physics → Host · Newton** in the headset and press **Run**. The server binds to loopback only. It removes a USB reverse rule it created on a normal shutdown. If the cable was unplugged, reconnect and start it again. Use `adb -d reverse --list` to check the rule. Use `--warmup none` for lazy loading or specify a robot ID to load just that pack.
+
+## Mac preview
+
+The development build was compiled with Epic Games Launcher’s Unreal Engine 5.8.4 for Apple silicon, Xcode 16.4 and Python 3.12.16. Install Epic’s Mac editor with Android support. Select the Xcode toolchain and complete its initial setup. Point `UE_ROOT` at the installation containing `Engine` if it differs from the launcher default.
+
+```sh
+export UE_ROOT="${HOME%/*}/Shared/Epic Games/UE_5.8"
+python tools/native/setup.py desktop
+python tools/native/models.py
+unreal/Tools/build.sh editor
+unreal/Tools/build.sh assets
+editor="$UE_ROOT/Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
+"$editor" "$PWD/unreal/PicoRobot.uproject" -game -NoHMD -windowed -ResX=1440 -ResY=882
+```
+
+The staged motion models are generated from `host/pico_robot/{catalog,worlds}.json`. The asset command runs the editor’s Python plugin to generate material graphs, texture assets and Enhanced Input bindings. It is also required on a clean checkout. A first run can take several minutes to compile shaders. The editor opens the engine’s Entry map. Launch **Play** to see the apartment generated by the game mode.
+
+| Desktop control | Action |
+| --- | --- |
+| Mouse and left button | Aim, press and drag as the right controller |
+| Right button | Grip |
+| Arrow keys | Look around |
+| Space, period, R | Play/pause, single step, reset |
+| 1, 2, 3 | Select the three teaching rigs in catalog order |
+| Tab, M, C | Recall menu, hide menu, recenter |
+| G | Toggle gripper |
+
+See [test commands](testing.md) for offscreen screenshots and the mobile shader preview.
+
+## Android on Apple silicon
+
+Run the editor and asset steps above first. The tested Android toolchain uses JDK 21, Android SDK 36, build-tools 36.1.0, NDK r27c, and CMake 3.22.1 with Ninja. Install Android command-line tools, set the paths below for your machine and accept the applicable licences. Do not add SDKs or keys to your checkout.
+
+```sh
+export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
+export NDKROOT="$ANDROID_HOME/ndk/27.2.12479018"
+export NDK_ROOT="$NDKROOT" ANDROID_NDK_HOME="$NDKROOT"
+export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+export PATH="$ANDROID_HOME/cmake/3.22.1/bin:$ANDROID_HOME/build-tools/36.1.0:$PATH"
+sdkmanager --sdk_root="$ANDROID_HOME" platform-tools platforms\;android-36 build-tools\;36.1.0 \
+    ndk\;27.2.12479018 cmake\;3.22.1
+python tools/native/setup.py android
+python tools/native/models.py
+unreal/Tools/build.sh android
+```
+
+`setup.py android` checks source digests and creates `build/physics/Android/libmujoco.so` plus dependency notices. It accepts `--cache PATH` to reuse the verified source and build cache. Use `PICO_BUILD_JOBS=2` to limit parallel compilation. `unreal/Tools/build.sh all` builds editor, assets and the Android development app once both platforms’ dependencies are in place.
+
+The headset package targets Android 16 / API 36, requires API 32+, ARM64, Vulkan, ASTC and a working OpenXR runtime. Use the single APK in `dist/unreal/Android_ASTC/PicoRobot-arm64.apk` for local development. The actual target is a PICO headset. Generic Android devices can lack the runtime or the graphics capabilities.
+
+## Sign a release
+
+Use the project’s `release` action for a new distributable. It cooks native Shipping code and uses the generated project’s Gradle release variant to keep the APK non-debuggable. Do not distribute the development APK or the intermediate launcher build. Review [binary terms](../unreal/BINARY-LICENSE.md) and [notices](../NOTICE.md).
+
+```sh
+unreal/Tools/build.sh release
+zipalign -f -P 16 4 dist/pico-robot-unsigned.apk dist/pico-robot-aligned.apk
+apksigner sign --ks "$KEYSTORE" --ks-key-alias "$KEY_ALIAS" \
+    --out dist/pico-robot.apk dist/pico-robot-aligned.apk
+python unreal/Tools/verify_apk.py dist/pico-robot.apk
+```
+
+Provide your own external keystore and alias. Let `apksigner` prompt or use its file-based password options. The verifier checks signing, ABI, page alignment, permissions, the merged manifest, staged content and packed files. Run it before replacing the local staged build.
+
+## Install or upgrade
+
+```sh
+adb devices -l
+adb -d install -r pico-robot.apk
+adb -d shell am start -n org.auromix.picorobot.unreal/com.epicgames.unreal.GameActivity
+```
+
+For a locally built release use `dist/pico-robot.apk`. A signing certificate mismatch prevents an in-place update. Keep the same key for upgrades. Uninstalling clears saved layouts. Only transfer your own settings if you plan to change signing keys. The first launch starts paused. A hand tracking permission prompt can interrupt input. Return to the app after allowing it and inspect **Control → Input**.
+
+If a model fails to load, check for mixed revisions before reinstalling. Regenerate the catalog, motion models, material assets and the APK together. The project [rejects incompatible scene/robot bindings](protocol.md).

@@ -1,24 +1,19 @@
-# Data and replay
+# Local operation and permissions
 
-The simulation runs without camera or microphone permissions. The app does not request eye-gaze data. It reads the runtime's view, head pose and supported controller or hand observations for interaction. OpenXR tracking may be predicted or fused. It is distinct from physical camera frames, IMU samples and the headset's internal tracking sensors.
+PICO Robot starts with simulation paused and local dynamics selected. The application has no login, cloud scene service, task history, dataset export, training job or included hardware driver.
 
-An in-memory buffer of recent simulation states permits instant replay without recording personal tracking data. Replay disconnects from the physics service. The buffer is limited to 7,200 observations or 90 simulation seconds, and resets on scene changes. During repeated demonstrations the previous completed loop may be displayed. App restart clears the buffer.
+| Data | Where it is used | Retention |
+| --- | --- | --- |
+| Head pose, controller rays, hand joints and pinches | PICO menu, selection, manipulation and tracking-loss checks | Current interaction state in memory |
+| Optional body tracking | Runtime pelvis and ankle estimates, transformed into the station frame | Current valid poses only. In linked mode, enabled and available poses are sent to the companion. |
+| Layout | One starting placement per free object, keyed by scene fingerprint | Saved locally only after **Save and reset**. Reopen the editor and restore defaults to replace it. |
+| Commands and physics | Local solver, or the selected companion over USB | Runtime state. The included companion logs connection and pack events. |
+| Diagnostics | Development builds emit engine logs, tracking counts, simulation time and test results. The explicit developer gallery writes screenshots of virtual content. | Managed by the local engine and OS. Gallery and smoke commands are compiled out of Shipping. |
 
-**Record** requires confirmation on the same button. It creates a timestamped JSON Lines stream in the app-specific files directory. **Stop** or loss of focus closes the recording. Files can contain sensitive motion and hand-joint data. Obtain permission from participants and keep the files private. The app does not upload these recordings.
+The app requests `com.picovr.permission.HAND_TRACKING` on runtimes that expose it. Denying it can disable bare-hand interaction. A compatible controller can still operate the menu. Body tracking starts disabled. Enabling it requires a supported runtime, compatible devices and calibration in the headset system. The app has no access path for raw camera images, microphone audio, spatial reconstruction, IR streams, tracker IMU samples or eye video. Platform tracking uses the headset operating system's own facilities.
 
-```sh
-adb -d shell ls /sdcard/Android/data/org.auromix.picorobot/files
-adb -d pull /sdcard/Android/data/org.auromix.picorobot/files ./recordings/
-```
+The manifest allows sockets for the optional loopback link. The application uses a fixed localhost port. USB debugging and ADB are needed for sideloading and for the optional reverse tunnel. Authorize only computers you trust. `pico-robot serve --usb` removes a rule it installed on normal exit or Ctrl+C. If the process was killed, check `adb -d reverse --list` and remove only its rule with `adb -d reverse --remove tcp:49371` when needed.
 
-| Stream | Contents |
-| --- | --- |
-| bind | schema, epoch, pack id, revision, backend, eye size and fixed step |
-| frame | monotonic sample and submission times, predicted display time in the OpenXR clock domain, reference pose, eyes and FOV, input validity and poses, available velocities, controller actions and hand joints, target and displayed simulation snapshot |
-| end | number of samples dropped by the bounded writer |
+During linked simulation, the host sees the selected packs, edited starts, arm targets, object interactions and optional body inputs described in [PR3](protocol.md). Third-party policies and backends run as regular user code on the host. Review them before installation. A plugin can independently read files or use the network. No third-party code is fetched by the headset.
 
-OpenXR poses retain the local OpenXR basis. Origin is the bench anchor expressed in the converted tracking basis. Robot and cube positions use bench coordinates. Missing tracking must be interpreted using flags and nulls. A successful frame submission is not a measured photon time.
-
-An optional host stream is enabled separately with `pico-robot serve --usb --record ./recordings/host`. It saves commands, joint efforts in SI units, solver states and active shape-pair normal forces. Match streams by epoch, pack, sequence and simulation step. The USB protocol sends task-space commands and simulated state, not hand skeletons, recordings or camera video.
-
-Android may remove the app files on uninstall. Export first. Keep records, keys, device identifiers and proprietary robot data out of pull requests.
+The local layout file is under the Unreal project saved directory in `Layouts/<scene>.prl`. It stores the editable configuration, not the poses reached during a run. The Android application opts out of automatic backup. The headset OS, Epic tools, Android debugging utilities and operating system diagnostics follow their own data policies.

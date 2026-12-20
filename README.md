@@ -1,56 +1,75 @@
 # PICO Robot
 
-A small, open robotics workcell for PICO. Put on the headset to watch a pick-and-place, take control of the gripper, or replay the last run. Add a Mac or Ubuntu computer over USB for articulated Newton dynamics. Rendering stays on the headset.
+[简体中文](README.zh-CN.md) · [Download the app and the editable home](https://github.com/Auromix/pico-robot/releases) · [Build](docs/build.md) · [Extend](docs/extensions.md) · [Test status](docs/testing.md)
 
-[中文使用说明](README.zh-CN.md) · [Build](docs/build.md) · [Robot and policy adapters](docs/extensions.md) · [Protocol](docs/protocol.md) · [Testing](docs/testing.md)
+Explore a 248 m² apartment with a robot, rearrange the objects, and try a control policy. The Unreal Engine 5.8 app renders locally on PICO. It can solve physics on the headset or send commands to a Newton companion on a Mac or Ubuntu machine.
 
-![PICO Robot rendering an articulated arm transferring an orange block on the headset](docs/images/arc.png)
+![Cloud Home, the living room in the Unreal app on Mac](docs/images/salon.png)
 
-*Rendered by the Android app on a PICO Space Pro Enterprise using a fixed inspection camera. No room video or external workstation rendering.*
+The screenshots here come from the Unreal app on a Mac. [Test status](docs/testing.md) separates desktop rendering, Android tests and physical device checks.
 
-## Start on the headset
+## Pick up the tea tin
 
-Build the arm64 APK with [the Android instructions](docs/build.md), or install a signed APK from [Releases](https://github.com/Auromix/pico-robot/releases) when available. Enable developer access on your own headset and approve the USB debugging prompt.
+1. Download the APK and checksums from the [same release](https://github.com/Auromix/pico-robot/releases). Read the [binary terms](unreal/BINARY-LICENSE.md). Install on a developer-enabled headset with USB debugging.
+2. Launch **PICO Robot**. Allow hand tracking if prompted. Point and pinch, or use a controller trigger. Choose **帮助 → English** for English controls.
+3. Leave the robot at the island. Select **Physics → Vertical lift**, then **Run**. The fingers should close around the tin, lift it and set it back down. Contact forces and friction determine whether it slips.
+4. Reset, choose another robot and try **Control**. Turn a palm up for about 0.6 seconds or hold both controller grips to recall a hidden menu.
 
 ```sh
+adb devices -l
 adb -d install -r pico-robot.apk
-adb -d shell am start -n org.auromix.picorobot/.RobotActivity
+adb -d shell am start -n org.auromix.picorobot.unreal/com.epicgames.unreal.GameActivity
 ```
 
-The first screen is a live simulation. Scan the workbench from top to bottom. The header shows the current operation, the left panel selects a robot and a policy, and the right panel reports lift, hold and placement. Look down for the toolbar. Select **English** for English labels.
+| Franka Panda | Galbot G1 One Golf | Unitree G1 with DEX1-1 |
+| --- | --- | --- |
+| ![Franka lifting the tin](docs/images/franka.png) | ![Galbot lifting the tin](docs/images/galbot_g1.png) | ![Unitree lifting the tin](docs/images/unitree_g1.png) |
+| One 7-axis arm | Two 7-axis arms | Two 7-axis arms |
 
-- Point and pull the trigger to select a control. With hand tracking, point and pinch. Without a pointing input, rest the centre of your view on a button for about 1.5 seconds. Look away to reset dwell.
-- Select **Take control**. Hold the side grip and move the controller relative to its position when you squeezed. Pull the trigger to close the jaws. Release the side grip to reposition the controller.
-- In manual mode, **Help** exposes incremental controls for all three axes and jaw opening. **Alignment assist** helps with lateral alignment near the block and destination. It leaves height and grip to the operator.
-- **Replay** disconnects the simulator. Review the latest run, pause and move in one-second increments. **Record** requires a second press. Capture stays on the headset.
-- **Recenter** places the bench in front of your current view. **Reset** starts a new simulation epoch.
+The packs derive from [public robot descriptions](NOTICE.md). The teaching rigs have fixed bases. Arms and grippers are simulated. Walking, balance, base navigation and commands to physical robots are outside this build.
 
-## Optional Newton computer
+## Explore the apartment
 
-Use Python 3.12 and a USB-connected headset. The host needs Android platform-tools and the Newton dependencies. The default solver runs on the CPU. No CUDA setup is needed for this example.
+**Scene** opens 11 viewpoints, floor navigation and the layout editor. In the living room, select the camera on the coffee table. Pinch to drag it, move in 3 cm steps or turn in 15° increments. Occupied or unsupported placements are highlighted. Undo, redo or cancel a change. Saving sets the new starting layout and resets the simulation.
+
+| Coffee table | Near-field detail | Manual controls |
+| --- | --- | --- |
+| ![Books and a remote](docs/images/coffee.png) | ![Modeled camera and lens](docs/images/rangefinder.png) | ![Control panel](docs/images/operation.png) |
+
+Cloud Home has 27 movable objects, 11 mechanisms and 201 fixed colliders. Open doors, move drawers, press the spring-loaded switch or reorient the desk lamp. Try moving a stool to another suitable floor area. Walls, built-ins and the sectional are fixed. The editor reads support and placement rules from each scene pack.
+
+**Robot** selects the teaching rig and active arm. **Control** accepts 6D tool poses, individual joints and gripper closure. **Physics** selects a solver, manual control, a lift example or an external policy. Run, pause, reset or advance one 2 ms simulation step. The app starts paused.
+
+## Choose where physics runs
+
+| Configuration | Rendering, interaction and editing | Dynamics and algorithms |
+| --- | --- | --- |
+| PICO alone | Headset | Native MuJoCo 4.1.0, manual and built-in controls |
+| PICO + Mac | Headset | Newton 1.9.0 on the Mac, optional Python policy |
+| PICO + Ubuntu | Headset | Same Newton protocol and policy interface on Linux |
+
+The companion uses Newton’s CPU `SolverMuJoCo`. USB carries commands, layouts and state. The app keeps rendering on the headset. A disconnect pauses simulation. Switching robot, scene or physics endpoint resets it.
+
+To run the companion, use the source tag matching the APK. The tested toolchain uses Python 3.12 and a C++ compiler.
 
 ```sh
 python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[newton]'
+. .venv/bin/activate
+python -m pip install '.[newton]'
 pico-robot list
-pico-robot serve --usb --warmup all
+pico-robot serve --usb --warmup all --policy pico_robot.policies.scan:create
 ```
 
-Wait for the loopback listener, then select **Simulator** on the left panel. The client connects to the host through an ADB reverse tunnel. The host runs one simulation session at a time. On disconnect the last state freezes. **Retry** starts a new session. Select **Simulator** again to return to standalone mode.
+Wait for `127.0.0.1:49371`. In **Physics**, choose **Host · Newton**. Select **Host policy** and press **Run**. The sample moves the selected tool or the first joint depending on control mode. Select the local solver to work disconnected.
 
-| Component | Responsibility |
-| --- | --- |
-| [packs](packs) | Small, versioned robot descriptions shared by both endpoints |
-| [core](core/include/picorobot) | Kinematics, controllers, bench solver, session state, task scoring and render geometry |
-| [app](app) | Standalone Android OpenXR, stereo GLES, spatial controls, capture and USB client |
-| [host](host/pico_robot) | Optional Python service, Newton world, policy loading and step records |
-| [examples](examples) | A replaceable Python policy with no headset rebuild |
+Bare hands require valid runtime joint poses. Controllers are optional. When available, a calibrated body tracking extension supplies estimated pelvis and ankle poses to the policy. The app does not collect training data, score tasks or reconstruct the room. See [privacy and permissions](docs/privacy.md).
 
-## Scope
+## Develop
 
-Arc 5, Rail 3 and Twin 10 are original teaching mechanisms. The offline model uses kinematic arm links, dynamic parallel jaws, a translating block, gravity and contact friction. The Newton model solves a dynamic chain and a free rigid body through Newton's MuJoCo CPU solver. Host and standalone results can differ. The built-in transfer uses the first arm. Switch arms manually on Twin 10.
+- [Build, install and preview](docs/build.md) and [reproduce the checks](docs/testing.md)
+- [Add a robot, policy, physics backend, input or scene pack](docs/extensions.md)
+- [Edit the home in Blender and bake the mobile assets](docs/authoring.md)
+- [Read the local protocol](docs/protocol.md) and [roadmap](docs/roadmap.md)
+- [Contribute](CONTRIBUTING.md) · [Third-party notices](NOTICE.md) · [Apache-2.0](LICENSE)
 
-The Android client uses native OpenXR and GLES. This project is for simulation. There is no physical robot command endpoint. Tracking is opt-in for recording, never uploaded by the app, and distinct from raw camera or IMU data. See [privacy](docs/privacy.md).
-
-Apache-2.0 for original project code. See [third-party notices](NOTICE.md). Independent community project, unaffiliated with headset or engine vendors.
+The repository ships the project code and reusable asset inputs under their respective licences. Building the headset app requires a separately licensed Unreal installation. The APK includes Epic object code and is subject to [additional terms](unreal/BINARY-LICENSE.md).

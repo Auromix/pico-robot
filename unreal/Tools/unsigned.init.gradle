@@ -1,0 +1,15 @@
+// UAT builds the native target in Shipping but defaults to Gradle Debug without a keystore.
+// Produce a non-debuggable unsigned release without copying signing secrets into generated code.
+gradle.beforeProject { p ->
+    p.pluginManager.withPlugin('com.android.application') {
+        p.androidComponents.finalizeDsl { android ->
+            android.buildTypes.getByName("release") {
+                signingConfig = null
+                debuggable = false
+                // Include GameActivity's JNI entry points and third-party OpenXR callbacks.
+                minifyEnabled = false
+                shrinkResources = false
+            }
+        }
+    }
+}
