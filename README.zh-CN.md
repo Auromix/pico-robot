@@ -6,7 +6,7 @@
 
 ![云栖客厅，Unreal 在 Mac 上的实际运行画面](docs/images/salon.png)
 
-上图和下方预览取自应用在 Mac 上运行时的 Unreal 画面。头显使用移动端渲染，实际分辨率、色彩和帧率以设备为准。[验证记录及待测项](docs/testing.md)列出了各环境的证据。
+客厅、茶几和操作面板均取自 Mac 上运行的 Unreal 画面。头显使用移动端渲染，实际分辨率、色彩和帧率以设备为准。[验证记录及待测项](docs/testing.md)列出了各环境的证据。
 
 ## 先玩一次
 
@@ -39,6 +39,10 @@ adb -d shell am start -n org.auromix.picorobot.unreal/com.epicgames.unreal.GameA
 
 「云栖」是随应用提供的首个场景。住宅包含 27 件可重新摆放的物品、11 个活动机构和 201 个静态碰撞体。柜门、冰箱门、抽屉、回弹按钮和台灯灯头有各自的运动约束。墙体、厨房固定柜和沙发等构成固定环境。可见细节与物理形状分别建模，例如杯把采用分体碰撞，书签、植物叶片和镜头刻字只参与显示。
 
+想近距离看模型，可以从 [Releases](https://github.com/Auromix/pico-robot/releases) 下载 **Cloud-Home.html**。这个中英双语查看器可离线旋转 31 种单品，切换尺寸、碰撞体和 Blender 棚拍图。试试拉开抽屉，或从杯把中间看过去。单件物品可分别下载 GLB 和物理参数，完整模型库见[使用说明](docs/objects.md)。
+
+![离线查看器中的相机模型、物理参数和外轮廓尺寸](docs/images/inspector.png)
+
 ## 选择运行方式
 
 | 设备 | 渲染、菜单与场景编辑 | 物理求解与算法 |
@@ -70,5 +74,6 @@ pico-robot serve --usb --warmup all --policy pico_robot.policies.scan:create
 * [Mac 预览、Android 构建与安装](docs/build.md)
 * [引入机器人、算法、求解器、场景和输入](docs/extensions.md)
 * [住宅建模、光照与贴图来源](docs/authoring.md)
+* [单独导入 31 种 GLB 模型及其物理参数](docs/objects.md)
 * [连接协议](docs/protocol.md) · [隐私说明](docs/privacy.md) · [验证](docs/testing.md) · [后续计划](docs/roadmap.md)
 * [参与贡献](CONTRIBUTING.md) · [第三方声明](NOTICE.md) · [Apache-2.0](LICENSE)

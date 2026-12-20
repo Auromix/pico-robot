@@ -163,7 +163,10 @@ def render(scene, name, out):
     rgb = array.reshape(-1, 4)[:, :3]
     if not np.isfinite(rgb).all():
         raise ValueError("Invalid linear output: " + name)
-    y = rgb @ np.array([0.2126, 0.7152, 0.0722], "f")
+    # The strided RGB view of RGBA pixels must stay in the numerical array path.
+    y = 0.2126 * rgb[:, 0] + 0.7152 * rgb[:, 1] + 0.0722 * rgb[:, 2]
+    if not np.isfinite(y).all():
+        raise ValueError("Invalid luminance: " + name)
     if np.percentile(y, 90) - np.percentile(y, 10) < 0.02:
         raise ValueError("Flat values in " + name)
     result = {

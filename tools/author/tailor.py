@@ -357,7 +357,23 @@ def custom(part):
     kind = part["kind"]
     import craft
 
-    if kind in ("bend", "chair_seam"):
+    if kind in ("spout", "pour_band"):
+        from ceramics import spout
+
+        spout(form)
+    elif kind == "power_ring":
+
+        def band(s, t):
+            a = 0.5 + s * (2 * pi - 1)
+            r = 0.00667 + 0.00144 * t
+            return (r * sin(a), 0, r * cos(a)), (s, t)
+
+        form.sheet(40, 1, band, 0.00012, (0, 1, 0))
+    elif kind in ("stakes", "weavers", "strap"):
+        from fittings import braid
+
+        braid(form)
+    elif kind in ("bend", "chair_seam"):
         craft.chair_back(form)
     elif kind in ("runner", "duvet", "selvage"):
         craft.bedding(form)
@@ -376,11 +392,11 @@ def custom(part):
     elif kind == "kettle_handle":
         form.tube(
             [
-                (0.049 + 0.042 * sin(i / 22 * pi) ** 0.76, 0, -0.009 + 0.031 * cos(i / 22 * pi))
-                for i in range(23)
+                (0.049 + 0.042 * sin(i / 32 * pi) ** 0.76, 0, -0.009 + 0.031 * cos(i / 32 * pi))
+                for i in range(33)
             ],
-            0.006,
-            10,
+            0.0069,
+            16,
             False,
         )
     elif kind == "handle":

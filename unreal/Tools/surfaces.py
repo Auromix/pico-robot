@@ -74,7 +74,7 @@ def textures():
             flags.update(compression_settings=u.TextureCompressionSettings.TC_MASKS)
         else:
             flags.update(compression_settings=u.TextureCompressionSettings.TC_DEFAULT)
-        if src.stem in ("irradiance", "print", "art", "bindery", "supports"):
+        if src.stem in ("irradiance", "print", "art", "bindery", "dressing", "supports"):
             flags.update(address_x=u.TextureAddress.TA_CLAMP, address_y=u.TextureAddress.TA_CLAMP)
         if src.stem == "interior":
             flags.update(address_y=u.TextureAddress.TA_CLAMP)

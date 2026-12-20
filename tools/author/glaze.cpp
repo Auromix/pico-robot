@@ -97,6 +97,23 @@ Surface pigment(int material, int i, int j) {
         return {
             {c, c, c}, 108 + brush * 74 + thread * 47, .145 * brush + .052 * thread + .079 * grit};
     }
+    if (material == 3) {
+        // Recycled fibre flecks and the underlying flutes of thin kraft linerboard.
+        double pulp = grain(u, v, 222, 77) + .35 * grain(u, v, 19, 93);
+        double fleck = std::max(0., .42 * fine + .86 * pulp + grit - .655);
+        double flute = std::cos(v * 6.283185307179586 * 39 + 1.5 * cloud);
+        double c = 171 + 12 * cloud + 18 * pulp + 29 * grit + 9 * fine + 3 * flute - 164 * fleck;
+        return {{c + 2 * pulp, c + .6 * fine, c},
+                177 + 49 * grit,
+                .077 * flute + .185 * grit + .164 * pulp - .32 * fleck};
+    }
+    if (material == 4) {
+        // Satin mould finish. No baked shading so the edges take the local key light.
+        double c = 192 + cloud * 3.5 + fine * 6 + grit * 11;
+        return {{c, c, c},
+                119 + fine * 58 + grit * 31 + cloud * 21,
+                .074 * fine + .063 * grit + .029 * cloud};
+    }
     double glaze = grain(u, v, 43, 43);
     double speck = std::max(0., grain(u, v, 133, 133) + .27 * glaze - .435);
     double c = 182 + cloud * 16 + glaze * 5 + fine * 4 - 705 * speck;
@@ -130,4 +147,6 @@ int main() {
     make(root, "rind", 0);
     make(root, "brushed", 1);
     make(root, "glaze", 2);
+    make(root, "kraft", 3);
+    make(root, "polymer", 4);
 }

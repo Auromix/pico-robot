@@ -50,3 +50,5 @@ unreal/Content/Scenes/
 unreal/Content/EnvironmentTextures/
 unreal/Content/Models/
 *.blend1
+
+node_modules/

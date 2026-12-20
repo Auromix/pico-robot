@@ -51,6 +51,10 @@ class Studio:
     def box(self, m, x, y, z, a, b, h, r=0.007, yaw=0, solid=False, tilt=0, roll=0):
         self.add(Form("box", m, (x, y, z), (a, b, h), (tilt, roll, yaw), r), solid)
 
+    def fillet(self, m, x, y, z, a, b, h, r, *, repeat=1.0, segments=3):
+        # Precision radii on objects inspected at fingertip distance.
+        self.add(Form("box", m, (x, y, z), (a, b, h), edge=r, data=(segments, repeat)))
+
     def disk(self, m, x, y, z, r, h, n=24, tilt=0, roll=0, solid=False):
         self.add(
             Form(

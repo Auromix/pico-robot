@@ -1,0 +1,74 @@
+<svg width="1024" height="1024" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2048 2048">
+<defs>
+  <pattern id="fine" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(38)">
+    <path d="M1 0v17" stroke="#ecebd7" stroke-width="4" opacity=".55"/>
+  </pattern>
+  <pattern id="code" width="75" height="90" patternUnits="userSpaceOnUse">
+    <path d="M2 0v90M26 0v90M34 0v90M55 0v90M70 0v90" stroke="#14241f" stroke-width="3"/>
+    <path d="M12 0v90M44 0v90M61 0v90" stroke="#14241f" stroke-width="7"/>
+  </pattern>
+</defs>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<!-- Laundry bottle, 960 by 820. -->
+<rect width="960" height="820" fill="#ede8dc"/>
+<path d="M0 510Q180 339 363 526T764 470T1020 508V828H0Z" fill="#98b2a5"/>
+<path d="M0 581Q182 376 384 537T797 513T1020 520V821H0Z" fill="url(#fine)"/>
+<path d="M0 683Q293 479 569 631T1020 607V826H0Z" fill="#396058"/>
+<g fill="#284f49" text-anchor="middle">
+  <text x="480" y="99" font-size="28" letter-spacing="11">DAILY RITUALS</text>
+  <text x="480" y="283" font-size="156" font-weight="bold" font-family="Georgia, serif" letter-spacing="-4">Rill</text>
+  <text x="480" y="354" font-size="37" letter-spacing="3">Laundry concentrate</text>
+  <text x="480" y="411" font-size="32">Cotton flower &amp; cedar</text>
+  <text x="480" y="757" font-size="28" letter-spacing="7" fill="#f3e9d5">01  /  850 mL</text>
+</g>
+<circle cx="483" cy="541" r="39" fill="#dca677"/>
+<!-- Secondary back label, shared by the two cleaning products. -->
+<rect x="980" width="1068" height="820" fill="#eae6dc"/>
+<g fill="#283f3c">
+ <text x="1047" y="107" font-size="45" font-weight="bold">DAILY RITUALS</text>
+ <path d="M1047 146h926M1047 441h926" stroke="#283f3c" stroke-width="3"/>
+ <text x="1047" y="244" font-size="61" font-family="Georgia, serif">A quiet home</text>
+ <text x="1047" y="323" font-size="34" letter-spacing="2">Our collection of everyday essentials.</text>
+ <text x="1047" y="382" font-size="34" letter-spacing="2">Original packaging for Cloud Home.</text>
+ <rect x="1047" y="499" width="492" height="134" fill="url(#code)"/>
+ <text x="1047" y="684" font-size="29" letter-spacing="8">0  184127  102483</text>
+ <text x="1047" y="758" font-size="29">BATCH   C 0745    /    SERIES 01</text>
+ <path d="M1700 540l53 -82 51 79M1830 571l50 81h-99M1733 652h-99l50-81" fill="none" stroke="#283f3c" stroke-width="18" stroke-linecap="round"/>
+ <text x="1752" y="749" font-size="32" text-anchor="middle">HDPE</text>
+</g>
+<!-- Remote keys. Black borders allow mip filtering on tiny caps. -->
+<rect x="0" y="840" width="984" height="496" fill="#202223"/>
+<g stroke="#f1ede4" stroke-width="15" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M90 953l72-57 72 57M107 944v75h110v-75M150 1019v-44h24v44"/>
+ <path d="M563 1027v-29q0-42-38-42h-91m41-46-45 46 45 43"/>
+ <path d="M750 922h116m-116 38h116m-116 38h116"/>
+ <path d="M105 1149v95l60-47zM197 1149v95l60-47z" fill="#f1ede4" stroke-width="7" transform="translate(325 0)"/>
+ <path d="M100 1149v95M218 1149v95l-82-47z" fill="#f1ede4" stroke-width="8"/>
+ <path d="M868 1149v95M750 1149v95l82-47z" fill="#f1ede4" stroke-width="8"/>
+</g>
+<!-- Direction and care on a kraft strip. -->
+<rect x="1000" y="840" width="1048" height="496" fill="#b8895f"/>
+<g stroke="#352f25" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" fill="none">
+ <path d="M1055 1213h254M1110 1158V950l-44 52m44-52 44 52M1252 1158V950l-44 52m44-52 44 52"/>
+ <path d="M1412 936h185l-9 82q-13 54-83 54-71 0-83-54zM1505 1072v112M1452 1198h106M1480 941l15 38-27 9 21 41"/>
+ <path d="M1704 1061q112-200 246 0-35-21-65 0-29-21-62 0-29-21-58 0-29-21-61 0M1825 994v152q0 86-60 27M1740 897l-14 33m107-40-14 32m110-33-14 33"/>
+</g>
+<text x="1524" y="1290" font-size="39" letter-spacing="10" fill="#352f25" text-anchor="middle">HANDLE WITH CARE</text>
+<!-- Fridge control panel and two small maker marks -->
+<rect y="1350" width="610" height="698" fill="#162121"/>
+<g text-anchor="middle" fill="#cedad6">
+ <text x="305" y="1470" font-size="38" letter-spacing="14">C H I L L</text>
+ <text x="305" y="1657" font-size="176" font-weight="300">4°</text>
+ <rect x="89" y="1730" width="428" height="3"/>
+ <text x="305" y="1845" font-size="35" letter-spacing="11">FREEZER</text>
+ <text x="305" y="1997" font-size="122">−18°</text>
+</g>
+<rect x="630" y="1350" width="1418" height="265" fill="#222528"/>
+<text x="1339" y="1534" font-size="140" fill="#bebdbc" text-anchor="middle" letter-spacing="19">NORTH / 8</text>
+<rect x="630" y="1630" width="1418" height="418" fill="#fbf8e9"/>
+<text x="714" y="1794" font-size="108" fill="#342b26" font-weight="bold">07</text>
+<text x="948" y="1794" font-size="87" fill="#342b26" letter-spacing="10">PAPER</text>
+<rect x="717" y="1850" width="1263" height="9" fill="#342b26"/>
+<text x="717" y="1989" font-size="62" fill="#342b26" letter-spacing="9">CLOUD HOME   /   STUDIO</text>
+</g>
+</svg>

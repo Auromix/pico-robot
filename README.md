@@ -6,7 +6,7 @@ Explore a 248 m² apartment with a robot, rearrange the objects, and try a contr
 
 ![Cloud Home, the living room in the Unreal app on Mac](docs/images/salon.png)
 
-The screenshots here come from the Unreal app on a Mac. [Test status](docs/testing.md) separates desktop rendering, Android tests and physical device checks.
+The room, robot and control views come from the Unreal app on a Mac. The standalone GLB viewer is labelled separately. [Test status](docs/testing.md) separates desktop rendering, Android tests and physical device checks.
 
 ## Pick up the tea tin
 
@@ -40,6 +40,10 @@ Cloud Home has 27 movable objects, 11 mechanisms and 201 fixed colliders. Open d
 
 **Robot** selects the teaching rig and active arm. **Control** accepts 6D tool poses, individual joints and gripper closure. **Physics** selects a solver, manual control, a lift example or an external policy. Run, pause, reset or advance one 2 ms simulation step. The app starts paused.
 
+Download **Cloud-Home.html** from [Releases](https://github.com/Auromix/pico-robot/releases) for a bilingual offline viewer. Orbit any of the 31 objects, check dimensions and collision proxies or compare the mesh with a Cycles studio render. Move the drawer through its travel, then download the individual GLB and its physics JSON. See the [object guide](docs/objects.md) for the complete model pack.
+
+![Offline GLB viewer and physical properties](docs/images/inspector.png)
+
 ## Choose where physics runs
 
 | Configuration | Rendering, interaction and editing | Dynamics and algorithms |
@@ -69,6 +73,7 @@ Bare hands require valid runtime joint poses. Controllers are optional. When ava
 - [Build, install and preview](docs/build.md) and [reproduce the checks](docs/testing.md)
 - [Add a robot, policy, physics backend, input or scene pack](docs/extensions.md)
 - [Edit the home in Blender and bake the mobile assets](docs/authoring.md)
+- [Use the 31 portable GLB models and their physics parameters](docs/objects.md)
 - [Read the local protocol](docs/protocol.md) and [roadmap](docs/roadmap.md)
 - [Contribute](CONTRIBUTING.md) · [Third-party notices](NOTICE.md) · [Apache-2.0](LICENSE)
 

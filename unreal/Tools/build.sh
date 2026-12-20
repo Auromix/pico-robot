@@ -20,7 +20,7 @@ assets() {
 }
 android() {
     : "${ANDROID_HOME:?Set Android SDK root}" "${NDKROOT:?Set NDK root}" "${JAVA_HOME:?Set JDK 21 root}"
-    "$engine/Build/BatchFiles/RunUAT.sh" BuildCookRun -project="$project" \
+    "$engine/Build/BatchFiles/RunUAT.sh" -WaitForUATMutex BuildCookRun -project="$project" \
       -nop4 -utf8output -unattended -nocompileeditor -platform=Android -cookflavor=ASTC \
       -clientconfig="${PICO_CONFIG:-Development}" -build -cook -stage -pak -package \
       -archive -archivedirectory="$root/dist/unreal" -map=/Engine/Maps/Entry \

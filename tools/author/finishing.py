@@ -459,8 +459,11 @@ def wet_rooms(d):
         for i in range(4):
             col = "jade" if i == 2 else "chalk"
             d.disk(col, x + 0.216 + i * 0.018, -6.471, -0.011, 0.005, 0.003, 10, A)
+        # Both displays face +Y, so screen-right is room -X. Clear the push button.
+        for z in (-0.007, 0.007):
+            d.box("light", x + 0.167, -6.471, z - 0.013, 0.003, 0.002, 0.003, 0)
         for i, n in enumerate([1, 0, 3]):
-            px = x + 0.047 + 0.032 * i
+            px = x + 0.183 - 0.032 * i
             for segment in (
                 ["b", "c"]
                 if n == 1
@@ -474,7 +477,7 @@ def wet_rooms(d):
                 else:
                     dx = 0.009 if segment in ["b", "c"] else -0.009
                     z = 0.01 if segment in ["b", "f"] else -0.01
-                    d.box("light", px + dx, -6.471, z - 0.013, 0.002, 0.002, 0.019, 0)
+                    d.box("light", px - dx, -6.471, z - 0.013, 0.002, 0.002, 0.019, 0)
         for i in range(14):
             a = i * pi / 11 + 1.53
             d.disk(

@@ -6,23 +6,26 @@ Test the exact source tag and signed APK together. A run on a different computer
 
 | Layer | Coverage | Remaining checks |
 | --- | --- | --- |
-| Authoring | Blender 4.5.14 LTS verified a portable master with 501 mesh sections, 494,726 triangles and 46 packed images. The largest absolute height offset between the bottom of a free model and its nominal support was 0.09 mm. | Inspect near-field details in both eyes at native resolution. The number measures geometry alignment only. |
+| Authoring | Blender 4.5.14 LTS verified a portable master with 546 mesh sections, 541,314 triangles and 53 packed images. The largest absolute height offset between the bottom of a free model and its nominal support was 0.09 mm. | Inspect near-field details in both eyes at native resolution. The number measures geometry alignment only. |
+| Objects | 31 GLBs representing all 38 interactive instances, 98,160 unique triangles. The Khronos validator reported zero errors and warnings. Blender checked the files on import. The offline viewer passed full WebGL and image fallback checks. | Verify in the receiving engine's own lighting, scale and collision conventions. |
 | Shared C++ | Kinematics, local MuJoCo, layout, gesture logic, panel navigation, contact projection, invalid packets and disconnects are exercised by native tests. | Verify the runtime tracking inputs on hardware. |
 | Python and Newton | Three teaching rigs, arm and tool commands, contacts, saved layouts, all 11 mechanisms and per-session policy selection. | Timings depend on the CPU, Warp cache and load. |
 | Mac | Unreal Engine 5.8.4, Apple silicon. Desktop and mobile-preview rendering are separate checks. README images come from the desktop gallery. | Headset graphics, comfort and tracking require a wearer. |
-| Android | ARM64 native tests on an API 36 emulator. Companion checks use a reverse TCP tunnel. | A virtual phone lacks the PICO compositor and tracking runtime. |
+| Android | Signed package installed on an API 36 ARM64 emulator. Local dynamics and the Newton reverse tunnel use separate native tests. | A virtual phone lacks the PICO compositor and tracking runtime. |
 | PICO Space Pro | An earlier development APK opened an OpenXR session and returned head poses on B3110, Android 16, OS 6.3.3. The runtime advertised hand and body tracking. Hand data were empty with a permission diagnostic. | The candidate adds a permission request. Installation of this build, real hand joints, controllers, optional trackers, USB and sustained headset rendering still need a connected headset. |
 
-The local reference run completed five C++ tests and the Python suites with Newton installed. Both Unreal runs integrated actual contact dynamics. The Android rows use the native harness on the emulator, independently of its display. Peak heights below are relative to the initial position and rounded to 0.1 mm.
+The local reference run passed five C++ tests and 67 Python tests with Newton installed. Both Unreal runs integrated actual contact dynamics. The Android rows use the native harness on the emulator, independently of its display. Peak heights below are relative to the initial position and rounded to 0.1 mm.
 
 | Run | Franka Panda | Galbot G1 | Unitree G1 |
 | --- | ---: | ---: | ---: |
-| Mac Unreal · local | 142.7 mm | 142.3 mm | 142.5 mm |
-| Mac Unreal · Newton | 142.7 mm | 142.3 mm | 142.4 mm |
+| Mac Unreal · local | 142.6 mm | 142.3 mm | 142.5 mm |
+| Mac Unreal · Newton | 142.6 mm | 142.3 mm | 142.5 mm |
 | Android ARM64 · local | 142.2 mm | 141.6 mm | 142.3 mm |
-| Android ARM64 · Newton on Mac | 142.5 mm | 141.7 mm | 142.4 mm |
+| Android ARM64 · Newton on Mac | 142.4 mm | 141.7 mm | 142.3 mm |
 
 Frame timing affects command batching, so peak heights can vary slightly between runs. These measurements describe the demo trajectory and do not quantify calibration or real robot accuracy.
+
+During a separate run with Unreal compiling shaders and Blender rendering on the same Mac the native connection reached its 250 ms deadline and stopped. The full suite passed on a quieter host with the same deadline. Stop heavy build workloads before evaluating responsiveness. A lost session requires an explicit restart.
 
 ## Repeatable automated checks
 
@@ -75,6 +78,19 @@ adb -s "$SERIAL" reverse --remove tcp:49371
 ```
 
 Verify signed artifacts with `python unreal/Tools/verify_apk.py dist/pico-robot.apk`. Rebuild after modifying assets, source, bindings or keys.
+
+## Mobile rendering on an ARM64 emulator
+
+For an additional mobile graphics check on Apple silicon, start a disposable ARM64 Android emulator with Vulkan support. We used an API 36 AVD at 1280 × 720 with a host GPU. Install Pillow and put the Android SDK's `aapt` and `adb` on PATH. Set up both Mac and Android dependencies as in [Build](build.md).
+
+```sh
+python unreal/Tools/android_views.py --serial "$SERIAL" \
+    --frames welcome operation salon coffee rangefinder
+```
+
+The tool copies the project into `build/mobile-qa`, builds a separate Development APK, installs it only on the specified emulator and pulls the requested screenshots to that build's `dist` directory. The first Android cook compiles a separate set of mobile shaders. Omit `--frames` for every inspection camera. Use `--skip-build` only for repeat captures of the same revision.
+
+The test package is `org.auromix.picorobot.preview`. It retains the mobile Vulkan renderer and disables headset startup, stereo, multiview, hardware sRGB encoding and MSAA. It runs with a single viewport so the emulator can display the output. The check rejects missing frames, flat-colour outputs and missing Vulkan or scene startup logs. Inspect the images visually for material and geometry issues. This test does not validate the OpenXR build or headset performance.
 
 ## Headset release gate
 

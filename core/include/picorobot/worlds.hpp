@@ -259,6 +259,6 @@ inline constexpr Obstacle obstacles_cloud_home[] = {
     {{{1.08560000e+01f, 8.51000000e-01f, 1.58000000e-01f}, {0.00000000e+00f, 0.00000000e+00f, 0.00000000e+00f, 1.00000000e+00f}}, {1.66000000e-01f, 2.07000000e-01f, 2.20000000e-01f}},
 };
 inline constexpr World worlds[] = {
-    {"cloud_home", "云栖", "Cloud home", "4f4492f4c92a418b3d8aa622", areas_cloud_home, entities_cloud_home, 11, 38, 0, 2.48000000e+02f, {0.00000000e+00f, 0.00000000e+00f, -9.81000000e+00f}, obstacles_cloud_home, 201, -8.00000000e-01f},
+    {"cloud_home", "云栖", "Cloud home", "23836a32bc17a4cd8193f7d0", areas_cloud_home, entities_cloud_home, 11, 38, 0, 2.48000000e+02f, {0.00000000e+00f, 0.00000000e+00f, -9.81000000e+00f}, obstacles_cloud_home, 201, -8.00000000e-01f},
 };
 } // namespace pr

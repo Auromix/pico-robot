@@ -46,7 +46,11 @@ def batch(section):
     )
     zone = next((i for i, group in enumerate(buckets) if section["group"] in group), len(buckets))
     material = section["material"]
-    key = material if material in ("print", "art", "bindery", "sky", "light") else texture(material)
+    key = (
+        material
+        if material in ("print", "art", "bindery", "dressing", "sky", "light")
+        else texture(material)
+    )
     return section["index"], zone if section["index"] < 0 else 0, key
 
 

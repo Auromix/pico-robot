@@ -1,6 +1,8 @@
 """Desired sRGB reflectance, roughness and texture in physical metres."""
 
 TEXTURES = {
+    "kraft": (0.151, "ababab", 0.93),
+    "polymer": (0.108, "c0c0c0", 0.88),
     "rind": (0.089, "b49f8a", 0.91),
     "glaze": (0.149, "b6b6b6", 0.74),
     "brushed": (0.521, "a9a9a9", 0.905),
@@ -18,6 +20,11 @@ TEXTURES = {
 }
 COLOURS = {
     "grip": "343639",
+    "soft_black": "252629",
+    "warm_white": "e9e4d9",
+    "mint": "789b93",
+    "kraft": "b88a60",
+    "dressing": "ffffff",
     "optic": "10202c",
     "boucle": "e2d6bf",
     "twine": "cfc5b2",
@@ -104,6 +111,10 @@ COLOURS = {
 
 
 def texture(name):
+    if name in ("soft_black", "warm_white", "mint"):
+        return "polymer"
+    if name == "kraft":
+        return "kraft"
     if name == "steel":
         return "brushed"
     if name == "peel":
@@ -136,6 +147,10 @@ def texture(name):
 
 
 def physical(name):
+    if name in ("soft_black", "warm_white", "mint"):
+        return (0.398, 0.012)
+    if name == "dressing":
+        return (0.522, 0.006)
     if name == "optic":
         return (0.066, 0.43)
     if name == "steel":

@@ -2,6 +2,8 @@
 
 The [release](https://github.com/Auromix/pico-robot/releases) includes the editable Blender master. Open it in Blender 4.5 LTS and use the `salon`, `seat` and `rangefinder` cameras to inspect the home at three different distances. The master uses metric units and packed image files. The head-mounted app reads the compiled pack in [scenes/cloud_home](../scenes/cloud_home).
 
+For independent objects such as the rangefinder, porcelain pot or laundry basket, see the [GLB object library](objects.md). It can be generated from the checked-in pack without a bake.
+
 ## Where to make a change
 
 | Change | Source |

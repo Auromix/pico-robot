@@ -175,10 +175,12 @@ def mesh(part):
         bmesh.ops.create_cube(bm, size=1)
         bmesh.ops.scale(bm, vec=(a, b, h), verts=bm.verts[:])
         bevel = min(part["edge"], min(a, b, h) * 0.47)
-        if bevel >= 0.0019 and min(a, b, h) > 0.004:
+        if (bevel >= 0.0019 and min(a, b, h) > 0.004) or part["data"] and bevel > 0:
             segments = (
                 1 if bevel < 0.012 else min(args.quality, 2) if bevel < 0.036 else args.quality + 1
             )
+            if part["data"]:
+                segments = part["data"][0]
             bmesh.ops.bevel(
                 bm, geom=bm.edges[:], offset=bevel, segments=segments, profile=0.5, affect="EDGES"
             )
@@ -227,6 +229,8 @@ def mesh(part):
     positions = {v: direction @ v.co + origin for v in bm.verts}
     tex = texture(part["material"])
     scale = TEXTURES[tex][0] if tex else 1.0
+    if kind == "box" and part["data"]:
+        scale /= part["data"][1]
     offset = (0, 0) if tex == "wood_floor" else (origin.x * 0.312 + origin.z * 0.8, origin.y * 0.76)
     result = []
     for face in bm.faces:
@@ -245,7 +249,7 @@ def mesh(part):
                 n = direction @ Vector((v.co.x, v.co.y, 0)).normalized()
             elif kind == "sphere":
                 n = direction @ Vector((v.co.x / a**2, v.co.y / b**2, v.co.z / h**2)).normalized()
-            if kind == "lathe" and abs(face.normal.z) > 0.997:
+            if kind == "lathe" and abs(face.normal.z) > 0.997 and part["material"] != "smoke":
                 n = direction @ face.normal
             co = v.co
             uv = (co.y, co.x) if axis == 2 else ((co.x, co.z) if axis == 1 else (co.y, co.z))
@@ -289,7 +293,7 @@ def material(name):
     principled.inputs["Base Color"].default_value = (*rgb, 1)
     principled.inputs["Metallic"].default_value = metal
     principled.inputs["Roughness"].default_value = rough
-    if name in ("print", "art", "bindery"):
+    if name in ("print", "art", "bindery", "dressing"):
         artwork = graph.nodes.new("ShaderNodeTexImage")
         artwork.image = bpy.data.images.load(
             str(base / "textures" / (name + ".png")), check_existing=True
