@@ -1,0 +1,34 @@
+name: Verify Ubuntu companion
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build C++ viewer tests
+        run: |
+          python3 tools/catalog.py --check
+          cmake -S . -B build
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+      - name: Install and run Newton CPU tests
+        run: |
+          python3.12 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install '.[newton,test]'
+          python -c "import newton, warp, mujoco"
+          python -m pytest -q
+      - name: Run the headset protocol against the Ubuntu host
+        run: |
+          . .venv/bin/activate
+          python -u -m pico_robot.cli serve --warmup all > host.log 2>&1 &
+          host=$!
+          trap 'kill "$host" 2>/dev/null || true; tail -18 host.log' EXIT
+          timeout 600 bash -c 'until grep -q "127.0.0.1" host.log; do kill -0 "$1" || exit 1; sleep 1; done' _ "$host"
+          ./build/live_client

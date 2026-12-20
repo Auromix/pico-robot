@@ -1,0 +1,8 @@
+{
+  "version": 1, "id": "twin", "name": "Twin 10", "architecture": "articulated",
+  "vendor": "Auromix", "color": "7863f4",
+  "links_m": [0.31,0.295], "tool_offset_m": 0.115,
+  "shoulders_m": [[-0.202,0.21,0.166],[0.202,0.21,0.166]],
+  "joint_limits": [[-1.68,1.68],[-2.6,0.55],[0.16,2.95],[-2.7,2.7],[-1.68,1.68]],
+  "home_m": [[-0.14,-0.08,0.18],[0.30,0.012,0.16]]
+}

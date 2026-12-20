@@ -1,0 +1,154 @@
+{
+  "arc": {
+    "version": 1,
+    "id": "arc",
+    "name": "Arc 5",
+    "architecture": "articulated",
+    "vendor": "Auromix",
+    "color": "1e91ff",
+    "links_m": [
+      0.26,
+      0.245
+    ],
+    "tool_offset_m": 0.115,
+    "shoulders_m": [
+      [
+        0.0,
+        0.205,
+        0.144
+      ]
+    ],
+    "joint_limits": [
+      [
+        -1.68,
+        1.68
+      ],
+      [
+        -2.6,
+        0.55
+      ],
+      [
+        0.16,
+        2.95
+      ],
+      [
+        -2.7,
+        2.7
+      ],
+      [
+        -1.68,
+        1.68
+      ]
+    ],
+    "home_m": [
+      [
+        -0.14,
+        -0.08,
+        0.18
+      ]
+    ],
+    "fingerprint": "28dfd2abc88278819e1f1351"
+  },
+  "rail": {
+    "version": 1,
+    "id": "rail",
+    "name": "Rail 3",
+    "architecture": "cartesian",
+    "vendor": "Auromix",
+    "color": "12c9b0",
+    "links_m": [
+      0,
+      0
+    ],
+    "tool_offset_m": 0.115,
+    "shoulders_m": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "joint_limits": [
+      [
+        -0.33,
+        0.33
+      ],
+      [
+        -0.22,
+        0.16
+      ],
+      [
+        0.023,
+        0.29
+      ]
+    ],
+    "home_m": [
+      [
+        -0.14,
+        -0.08,
+        0.18
+      ]
+    ],
+    "fingerprint": "64ca1fc367edac620126cc3e"
+  },
+  "twin": {
+    "version": 1,
+    "id": "twin",
+    "name": "Twin 10",
+    "architecture": "articulated",
+    "vendor": "Auromix",
+    "color": "7863f4",
+    "links_m": [
+      0.31,
+      0.295
+    ],
+    "tool_offset_m": 0.115,
+    "shoulders_m": [
+      [
+        -0.202,
+        0.21,
+        0.166
+      ],
+      [
+        0.202,
+        0.21,
+        0.166
+      ]
+    ],
+    "joint_limits": [
+      [
+        -1.68,
+        1.68
+      ],
+      [
+        -2.6,
+        0.55
+      ],
+      [
+        0.16,
+        2.95
+      ],
+      [
+        -2.7,
+        2.7
+      ],
+      [
+        -1.68,
+        1.68
+      ]
+    ],
+    "home_m": [
+      [
+        -0.14,
+        -0.08,
+        0.18
+      ],
+      [
+        0.3,
+        0.012,
+        0.16
+      ]
+    ],
+    "fingerprint": "fb213933ca32e099afc5df17"
+  }
+}

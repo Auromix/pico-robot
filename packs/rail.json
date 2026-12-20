@@ -1,0 +1,8 @@
+{
+  "version": 1, "id": "rail", "name": "Rail 3", "architecture": "cartesian",
+  "vendor": "Auromix", "color": "12c9b0",
+  "links_m": [0,0], "tool_offset_m": 0.115,
+  "shoulders_m": [[0.0,0.0,0.0]],
+  "joint_limits": [[-0.33,0.33],[-0.22,0.16],[0.023,0.29]],
+  "home_m": [[-0.14,-0.08,0.18]]
+}
