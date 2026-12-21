@@ -14,6 +14,7 @@ local.properties
 *.aab
 .env
 .venv/
+.venv-stereo/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -46,6 +47,8 @@ unreal/Content/Robots/
 unreal/Content/Notices/
 unreal/Content/RobotMaterials/
 unreal/Build/Android/
+unreal/Build/Mac/Resources/Assets.xcassets/
+unreal/Build/Mac/Resources/Info.Template.plist
 unreal/Content/Scenes/
 unreal/Content/EnvironmentTextures/
 unreal/Content/Models/

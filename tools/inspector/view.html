@@ -19,7 +19,9 @@
         <circle cx="10.4" cy="10.4" r="6.9" />
         <path d="m16 16 5 5" />
       </symbol>
-      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+      </symbol>
       <symbol id="i-fit" viewBox="0 0 24 24">
         <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5" />
         <circle cx="12" cy="12" r="3.3" />
@@ -46,6 +48,10 @@
       </symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16" /></symbol>
       <symbol id="i-minus" viewBox="0 0 24 24"><path d="M4 12h16" /></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4.5" />
+        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+      </symbol>
       <symbol id="i-gallery" viewBox="0 0 24 24">
         <rect x="3" y="4" width="18" height="16" rx="2" />
         <circle cx="8" cy="9" r="1.6" />
@@ -63,7 +69,9 @@
       <div class="location">
         <span>Auromix</span> <svg><use href="#i-next" /></svg><b data-t="home"></b>
       </div>
-      <div class="actions"><button id="about" data-t="help"></button><button id="language">EN</button></div>
+      <div class="actions">
+        <button id="about" data-t="help"></button><button id="language">EN</button>
+      </div>
     </header>
     <main>
       <nav aria-label="资产库">
@@ -79,7 +87,8 @@
           <div class="filters" id="filters">
             <button data-filter="all" data-t="all"></button
             ><button data-filter="free" data-t="free"></button
-            ><button data-filter="motion" data-t="mounted"></button>
+            ><button data-filter="motion" data-t="mounted"></button
+            ><button data-filter="furniture" data-t="furniture" id="fixedFilter" hidden></button>
           </div>
         </div>
         <div id="rail" tabindex="-1"></div>
@@ -90,6 +99,7 @@
       </nav>
       <section class="stage" id="stage">
         <div id="viewport"></div>
+        <div id="partHint" hidden></div>
         <img id="poster" alt="" hidden />
         <svg id="dimensions" hidden aria-hidden="true"></svg>
         <div id="mode" class="segment">
@@ -115,11 +125,24 @@
           ><button id="fit">
             <svg><use href="#i-fit" /></svg>
           </button>
+          <button id="sun" aria-controls="lightBox" aria-pressed="false">
+            <svg><use href="#i-sun" /></svg>
+          </button>
+          <div id="lightBox" hidden>
+            <label for="lightAngle" data-t="azimuth"></label>
+            <input type="range" id="lightAngle" min="-180" max="180" value="-64" />
+            <output id="lightReadout" for="lightAngle"></output>
+          </div>
         </div>
         <div class="footer">
           <div class="legend">
             <svg><use href="#i-move" /></svg><span id="tip"></span>
           </div>
+          <button id="dressing" hidden></button>
+          <button id="whole" hidden>
+            <svg><use href="#i-prev" /></svg>
+            <span data-t="complete"></span><span id="inspected"></span>
+          </button>
           <div id="paging">
             <button id="previous">
               <svg><use href="#i-prev" /></svg></button
@@ -136,20 +159,26 @@
           <h1 id="name"></h1>
           <div id="place"></div>
           <div class="data">
-            <h2 data-t="physics"></h2>
+            <h2 id="properties" data-t="physics"></h2>
             <dl id="values"></dl>
+            <div id="nodes" hidden>
+              <label for="node" data-t="isolate"></label>
+              <select id="node"></select>
+            </div>
             <div id="joint" hidden>
               <div class="jointhead">
-                <label for="angle" id="jointlabel"></label><output id="readout" for="angle"></output>
+                <label for="angle" id="jointlabel"></label
+                ><output id="readout" for="angle"></output>
               </div>
               <input type="range" id="angle" step="any" />
               <div class="ends">
-                <span id="limit1"></span><button id="rest" data-t="rest"></button><span id="limit2"></span>
+                <span id="limit1"></span><button id="rest" data-t="rest"></button
+                ><span id="limit2"></span>
               </div>
             </div>
           </div>
           <div class="data modeldata">
-            <h2 data-t="mesh"></h2>
+            <h2 id="measureTitle" data-t="mesh"></h2>
             <dl id="sizes"></dl>
           </div>
         </div>

@@ -34,15 +34,20 @@ def item_visibility(sections, arrays):
 
 
 def batch(section):
-    # Keep the private wing, wet rooms and open-plan rooms independently cullable.
+    # Keep each private room independently cullable through a doorway.
+    # Hall trim spans the whole shell. The open kitchen shares the dining view.
     buckets = (
-        ("Shell",),
+        ("Shell", "Foyer"),
         ("Skyline",),
-        ("Living", "Reading", "Coffee", "Sectional"),
-        ("Kitchen", "Dining", "Foyer"),
-        ("Laundry", "Bath", "Dressing"),
-        ("Suite", "Guest"),
-        ("Library", "Playroom"),
+        ("Living", "Coffee", "Sectional"),
+        ("Kitchen", "Dining"),
+        ("Bath", "Dressing"),
+        ("Suite",),
+        ("Guest",),
+        ("Library",),
+        ("Playroom",),
+        ("Reading",),
+        ("Laundry",),
     )
     zone = next((i for i, group in enumerate(buckets) if section["group"] in group), len(buckets))
     material = section["material"]

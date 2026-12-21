@@ -67,6 +67,23 @@ def check_manifest(apk):
     print(manifest.splitlines()[0], len(permissions), "permissions")
 
 
+def check_hand_bridge(archive):
+    # Also inspect the optimized code. A manifest permission alone cannot prompt
+    # the user, and the native method lookup relies on this exact Java name.
+    markers = (
+        b"AndroidThunkJava_PicoHandAccess",
+        b"com.picovr.permission.HAND_TRACKING",
+        b"requestPermissions",
+        b"onRequestPermissionsResult",
+    )
+    dex = [n for n in archive.namelist() if re.fullmatch(r"classes[0-9]*\.dex", n)]
+    require(
+        any(all(m in data for m in markers) for data in map(archive.read, dex)),
+        "Hand permission bridge missing from DEX",
+    )
+    print("Hand permission bridge present in DEX")
+
+
 def check_native(archive):
     libs = [n for n in archive.namelist() if n.endswith(".so")]
     for lib in ("libUnreal.so", "libmujoco.so", "libopenxr_loader.so"):
@@ -148,6 +165,7 @@ def main():
     check_manifest(apk)
     with zipfile.ZipFile(apk) as z:
         require(z.testzip() is None, "Damaged APK")
+        check_hand_bridge(z)
         check_native(z)
         check_payload(z, args.engine)
     with apk.open("rb") as f:

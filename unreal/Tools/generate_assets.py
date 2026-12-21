@@ -76,16 +76,36 @@ def create(name, emission=None, lit=True):
 
 def input_assets():
     context = asset("IMC_Robot", u.InputMappingContext, u.InputMappingContext_Factory)
+    context.set_editor_property("context_description", "PICO Robot controls")
     context.unmap_all()
+    descriptions = set()
+    expected = {}
     for side in ("Left", "Right"):
         for kind in ("Trigger", "Grip"):
             a = asset("IA_" + side + kind, u.InputAction, u.InputAction_Factory)
             a.set_editor_property("value_type", u.InputActionValueType.AXIS1D)
+            # OpenXR requires distinct localized names within each action set.
+            a.set_editor_property("action_description", f"{side} controller {kind.lower()}")
+            description = str(a.get_editor_property("action_description")).strip()
+            if not description or description in descriptions:
+                raise RuntimeError("Missing or duplicate OpenXR action name")
+            descriptions.add(description)
             save(a)
             key = u.Key()
-            key.set_editor_property("key_name", "PICO_" + side + "_" + kind + "_Axis")
+            expected[a.get_name()] = f"PICO_{side}_{kind}_Axis"
+            key.set_editor_property("key_name", expected[a.get_name()])
             context.map_key(a, key)
+    bindings = context.get_editor_property("default_key_mappings").get_editor_property("mappings")
+    actual = {
+        item.get_editor_property("action").get_name(): str(
+            item.get_editor_property("key").get_editor_property("key_name")
+        )
+        for item in bindings
+    }
+    if actual != expected or len(bindings) != 4:
+        raise RuntimeError(f"Incorrect PICO action bindings {actual}")
     save(context)
+    u.log("PICO_ROBOT_INPUT " + ", ".join(sorted(descriptions)))
 
 
 import sys

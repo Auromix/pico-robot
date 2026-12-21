@@ -11,6 +11,7 @@ python tools/native/models.py
 cmake -S . -B "$work" -DPR_NATIVE=ON -DCMAKE_BUILD_TYPE=Release
 cmake --build "$work" --parallel "${PR_BUILD_JOBS:-2}"
 ctest --test-dir "$work" --output-on-failure
+python unreal/Tools/compare_views.py --geometry "$work/test_partitions"
 python -m pytest -q
 
 log="$work/companion.log"

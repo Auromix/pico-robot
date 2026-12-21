@@ -50,6 +50,10 @@ def audit(scene, directory):
     scene_pack = json.loads(source.read_text())[directory.name]
     if model["fingerprint"] != scene_pack["fingerprint"]:
         raise ValueError("Scene manifest changed since tessellation")
+    if directory.name == "cloud_home":
+        import assembly
+
+        report["furniture"] = assembly.audit(directory, scene_pack, sections, arrays)
     bottoms = {}
     groups = {}
     area = 0.0
@@ -69,6 +73,11 @@ def audit(scene, directory):
             raise ValueError("Mismatched triangles for " + ob.name)
         if not (np.isfinite(base).all() and len(data.polygons) == section["triangles"]):
             raise ValueError("Broken triangles " + ob.name)
+        # Surface corners are welded by position in the authoring mesh.
+        # The same face flipped over still gives two overlapping surfaces.
+        canonical = np.sort(corners.reshape(-1, 3), axis=1)
+        if len(np.unique(canonical, axis=0)) != len(tri):
+            raise ValueError("Coincident triangles in " + ob.name)
         texture = np.empty((len(corners), 2), "f")
         data.uv_layers["Surface"].data.foreach_get("uv", texture.ravel())
         if not np.array_equal(texture, base[tri.ravel(), 6:]):

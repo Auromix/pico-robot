@@ -14,6 +14,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from compare_views import check_frame, review_names
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = "org.auromix.picorobot.preview"
 TEMPLATE = "org.auromix.picorobot.unreal"
@@ -90,7 +92,7 @@ def build(work):
 
 
 def inspect(work, serial, frames):
-    from PIL import Image, ImageStat
+    from PIL import Image
 
     if not re.fullmatch(r"emulator-\d+", serial):
         raise ValueError("Specify the temporary ARM64 Android emulator serial")
@@ -112,11 +114,8 @@ def inspect(work, serial, frames):
         or adb("shell", "getprop", "ro.product.cpu.abi") != "arm64-v8a"
     ):
         raise ValueError("This preview requires an ARM64 Android emulator")
-    source = (ROOT / "unreal/Source/PicoRobot/RobotPawn.cpp").read_text()
-    requested = re.findall(
-        r'\{TEXT\("(\w+)"\),', source.split("constexpr FViewpoint Review[] = {")[1].split("};")[0]
-    )
-    if not requested or any(name not in requested for name in frames):
+    requested = review_names()
+    if any(name not in requested for name in frames):
         raise ValueError("Unknown inspection camera")
     apk = work / "dist/unreal/Android_ASTC/PicoRobot-arm64.apk"
     manifest = subprocess.check_output(["aapt", "dump", "badging", apk], text=True)
@@ -171,9 +170,9 @@ def inspect(work, serial, frames):
         path = output / f"pico-{name}.png"
         with Image.open(path) as image:
             image.load()
-            contrast = ImageStat.Stat(image.convert("L")).stddev[0]
-            if min(image.size) < 320 or contrast < 5:
-                raise ValueError("Flat or undersized mobile output: " + name)
+            contrast = check_frame(image, name)
+            if min(image.size) < 320:
+                raise ValueError("Undersized mobile output: " + name)
             print(name, image.size, round(contrast, 1), flush=True)
     print("MOBILE_VIEWS", len(selected), output, flush=True)
 

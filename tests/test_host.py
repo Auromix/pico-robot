@@ -4,8 +4,10 @@ import io
 import math
 import socket
 import threading
+from types import SimpleNamespace
 
 import pytest
+from pico_robot import server
 from pico_robot.model import (
     CATALOG,
     IDENTITY,
@@ -241,6 +243,27 @@ def test_live_transport_framing():
                 assert len(response) == 4 + 11 + 8 * len(SCENE["instances"])
     thread.join(3)
     assert not thread.is_alive()
+
+
+def test_late_step_never_sends_a_snapshot(monkeypatch):
+    # Simulate one slow solver call without making the test depend on machine load.
+    assert server.LEASE == 0.25
+    clock = iter((10.0, 10.251))
+    monkeypatch.setattr(server, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    service = Service(Spy)
+    left, right = socket.socketpair()
+    with left, right, right.makefile("rb") as f:
+        right.settimeout(2)
+        for fields in (bind(), command(1, 1)):
+            right.sendall(("PR3 " + " ".join(fields) + "\n").encode())
+        with pytest.raises(TimeoutError, match="advance exceeded"):
+            service.handle(left)
+        left.shutdown(socket.SHUT_WR)
+        assert receive(f)[0] == "A"
+        assert f.read() == b""
+    # The next bind resets the advanced backend before exposing state.
+    assert next(iter(service.worlds.values())).steps == 1
+    assert service.load(ROBOT["id"]).read().step == 0
 
 
 @pytest.mark.parametrize("angles", [(0.0, 0.0, 0.0), (0.2, 0.5, 1.27)])

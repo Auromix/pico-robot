@@ -208,3 +208,25 @@ def test_scene_fingerprint_tolerates_only_subprecision_libm_noise(tmp_path, new_
     assert scenes.stable(0.05000001) != scenes.stable(0.05)
     with pytest.raises(ValueError):
         scenes.stable(math.inf)
+
+
+def test_decoration_compiler(tmp_path):
+    # Optional trim is metadata for the renderer. Physics specs do not depend on it.
+    d = scenes.decorations(WORLDS, BASE)
+    labels, surfaces = d["household/vessel"]
+    assert labels == ("取下花枝", "插回花枝", "Remove stems", "Add stems")
+    assert set(surfaces) == {"plain", "american_walnut_veneer", "leaves"}
+    assert all("decorations" not in item for item in WORLDS["cloud_home"]["instances"])
+    folder = tmp_path / "assets"
+    folder.mkdir()
+    catalog = json.loads((BASE / "assets/household.json").read_text())
+    spec = catalog["decorations"]["vessel"]
+    spec["surfaces"].append(spec["surfaces"][0])
+    (folder / "household.json").write_text(json.dumps(catalog))
+    with pytest.raises(ValueError, match="Duplicate optional"):
+        scenes.decorations(WORLDS, tmp_path)
+    spec["surfaces"] = ["leaves"]
+    catalog["decorations"]["unknown"] = spec
+    (folder / "household.json").write_text(json.dumps(catalog))
+    with pytest.raises(ValueError, match="Unknown decorated asset"):
+        scenes.decorations(WORLDS, tmp_path)

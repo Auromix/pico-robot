@@ -27,6 +27,7 @@ enum class Action {
     Single,
     Reset,
     Center,
+    DockSide,
     Language,
     Robot,
     Arm,
@@ -34,8 +35,11 @@ enum class Action {
     Remote,
     Reconnect,
     Manual,
+    Demo,
+    EndDemo,
     Algorithm,
     Plugin,
+    Trim,
     Grip,
     Space,
     Axis,
@@ -49,6 +53,7 @@ enum class Action {
     Cancel,
     Select,
     Rotate,
+    Decoration,
     Move,
     Undo,
     Redo,
@@ -93,10 +98,11 @@ struct Label {
 struct Menu {
     Page page = Page::Dock;
     int scroll = 0, mechanism = -1, coordinate = 0, speed = 1;
-    bool walk = false, body = false;
+    bool walk = false, body = false, dockRight = false;
     unsigned hands = 0, controllers = 0;
     int pointing = -1;
-    int handAccess = 0; // 0 unknown, 1 granted, 2 pending, 3 denied
+    int handAccess = 0; // 0 no PICO permission on this runtime, 1 granted, 2 pending, 3 denied
+    bool acceptsHands() const { return handAccess == 0 || handAccess == 1; }
     bool hidden() const { return page == Page::Hidden; }
     bool small() const { return page == Page::Dock; }
     bool editing() const {
@@ -129,15 +135,15 @@ inline std::string message(const Workcell& c) {
             return tr("主机拒绝指令，请检查算法后重连",
                       "Command rejected. Check policy and reconnect.");
         case Connection::Phase::Lost:
-            return tr("连接已断开，请重连或选择单机",
-                      "Link lost. Reconnect or use standalone mode.");
+            return c.link.expiredAfter > 0 ? tr("连接超时，仿真已暂停", "Link timed out. Paused.")
+                                           : tr("连接已断开，仿真已暂停", "Link lost. Paused.");
         default:
             return tr("正在加载主机物理模型…", "Loading physics on the host…");
         }
     }
     switch (c.note) {
     case Note::Ready:
-        return tr("捏合选择菜单，按运行开始", "Pinch a control. Press Run to start.");
+        return tr("指向按钮，捏合选择", "Point and pinch to select.");
     case Note::Bounds:
         return tr("超出可达范围，已保持上个目标", "Out of reach. Previous target held.");
     case Note::Occupied:
@@ -345,7 +351,7 @@ inline Sheet dashboard(const Workcell& c, const Menu& m) {
                           : Style::Stop,
            39);
     std::string msg = message(c);
-    const bool needHands = !m.hands && (m.handAccess == 3 || m.handAccess == 2);
+    const bool needHands = !m.hands && !m.acceptsHands();
     if (needHands && (msg.empty() || c.note == Note::Ready) &&
         (!m.controllers || m.page == Page::Devices || m.page == Page::Help))
         msg = m.handAccess == 3
@@ -355,9 +361,23 @@ inline Sheet dashboard(const Workcell& c, const Menu& m) {
         msg = tr("指向空地，捏合移动；再按一次取消", "Pinch at a clear floor spot to move.");
     if (ed.invalid)
         msg = tr("无法放置，松手即可取消", "Blocked. Release to cancel.");
+    // The shortcut never covers a permission prompt or a warning. An
+    // explicitly selected policy retains its Run/Pause semantics.
+    Event shortcut;
+    if (m.small() && !m.walk && c.available() && !c.custom && (!needHands || m.controllers) &&
+        (msg.empty() || c.note == Note::Ready || c.note == Note::Reset || c.note == Note::Paused)) {
+        if (c.mode == Mode::Lift)
+            shortcut = {Action::EndDemo};
+        else if (c.paused && c.mode == Mode::Direct)
+            shortcut = {c.area == w.initial ? Action::Demo : Action::Edit};
+    }
+    if (m.small() && !m.walk && c.host && !c.fault && !ed.editing &&
+        c.link.phase == Connection::Phase::Lost && (!needHands || m.controllers))
+        shortcut = {Action::Reconnect};
     if (!msg.empty())
-        label({44, 235, 1032, 69}, msg,
-              c.fault || ed.invalid || (needHands && m.handAccess == 3) || c.note == Note::Bounds ||
+        label({44, 235, shortcut ? 708 : 1032, 69}, msg,
+              c.fault || ed.invalid || (c.linkFailed() && !ed.editing) ||
+                      (needHands && m.handAccess == 3) || c.note == Note::Bounds ||
                       c.note == Note::Occupied
                   ? Style::Warn
                   : Style::Muted,
@@ -372,9 +392,21 @@ inline Sheet dashboard(const Workcell& c, const Menu& m) {
             context = tr("垂直抓取", "Vertical lift") + "  ·  " + nameOf(c.lift.item);
         if (c.mode == Mode::Host)
             context = tr("外部算法", "Host policy");
+        if (c.mode == Mode::Trim)
+            context = tr("腰踝微调", "Body trim") + "  ·  " + armTitle(c.arm);
+        if (shortcut && m.pointing < 0 && c.mode == Mode::Direct)
+            context = std::string(r.name) + "  ·  " + title(active);
         label({44, 235, 680, 69}, context, Style::Muted, 32);
-        label({741, 235, 335, 69}, title(w) + "  /  " + title(active), Style::Muted, 32, 1);
+        if (!shortcut)
+            label({741, 235, 335, 69}, title(w) + "  /  " + title(active), Style::Muted, 32, 1);
     }
+    if (shortcut)
+        button({770, 235, 314, 78},
+               shortcut.act == Action::Reconnect ? tr("重连并复位", "Reset & retry")
+               : shortcut.act == Action::EndDemo ? tr("结束演示", "End demo")
+               : shortcut.act == Action::Demo    ? tr("抓取演示", "Try a lift")
+                                                 : tr("编辑布局", "Edit layout"),
+               shortcut.act, 0, shortcut.act == Action::EndDemo ? Style::Key : Style::Chosen, 33);
     if (m.small())
         return sheet;
     line(321);
@@ -480,8 +512,18 @@ inline Sheet dashboard(const Workcell& c, const Menu& m) {
             button(row(540, i, 4), move[i], Action::Move, i, style);
         button(row(650, 0, 2), tr("左转 15°", "Rotate left 15°"), Action::Rotate, 1, style);
         button(row(650, 1, 2), tr("右转 15°", "Rotate right 15°"), Action::Rotate, -1, style);
-        button(row(762, 0, 2), tr("撤销", "Undo"), Action::Undo, 0, enabled(!ed.previous.empty()));
-        button(row(762, 1, 2), tr("重做", "Redo"), Action::Redo, 0, enabled(!ed.following.empty()));
+        bool accessory = chosen && w.items[ed.selected].decoration.exists();
+        int cols = accessory ? 3 : 2;
+        button(row(762, 0, cols), tr("撤销", "Undo"), Action::Undo, 0,
+               enabled(!ed.previous.empty()));
+        button(row(762, 1, cols), tr("重做", "Redo"), Action::Redo, 0,
+               enabled(!ed.following.empty()));
+        if (accessory) {
+            const auto& d = w.items[ed.selected].decoration;
+            button(row(762, 2, cols),
+                   c.detached(ed.selected) ? tr(d.attach, d.attachEn) : tr(d.remove, d.removeEn),
+                   Action::Decoration, 0, Style::Alt);
+        }
         button(row(893, 0, 2), tr("取消编辑", "Cancel"), Action::Cancel);
         button(row(893, 1, 2), tr("保存并复位", "Save and reset"), Action::Save, 0, Style::Primary);
     }
@@ -512,7 +554,8 @@ inline Sheet dashboard(const Workcell& c, const Menu& m) {
         bool manual = c.mode == Mode::Direct;
         auto& measured = c.state.arms[c.arm];
         auto tcp = forwardKinematics(r, c.arm, measured).tcp;
-        header(armTitle(c.arm) + "  ·  " + tr("手动控制", "Manual control"),
+        header(armTitle(c.arm) + "  ·  " +
+                   (manual ? tr("手动控制", "Manual control") : tr("算法控制", "Policy active")),
                tr("夹爪间距  ", "Opening  ") + decimal(measured.gap() * 1000) + " mm");
         button(row(419, 0, 3), tr("末端控制", "Tool pose"), Action::Space, 0, yes(tool && manual));
         button(row(419, 1, 3), tr("关节控制", "Joints"), Action::Space, 1, yes(!tool && manual));
@@ -560,38 +603,45 @@ inline Sheet dashboard(const Workcell& c, const Menu& m) {
                yes(!c.host));
         button(row(420, 1, 2), tr("主机  ·  Newton", "Host  ·  Newton"), Action::Remote, 0,
                yes(c.host));
-        info(518, c.host ? c.connected() ? tr("已连接  ·  往返时间 ", "Connected  ·  RTT  ") +
-                                               decimal(float(c.link.rtt) * 1000) + " ms"
-                                         : tr("启动 Mac 或 Ubuntu 服务，经 USB 连接",
-                                              "Run the companion on Mac or Ubuntu over USB.")
-                         : tr("独立运行，无需电脑。切换物理引擎将复位",
-                              "No computer needed. Changing engine resets physics."));
+        info(518,
+             c.host ? c.connected() ? tr("已连接  ·  往返时间 ", "Connected  ·  RTT  ") +
+                                          decimal(float(c.link.rtt) * 1000) + " ms"
+                      : c.link.expiredAfter > 0
+                          ? tr("上次等待 ", "Last wait ") +
+                                decimal(float(c.link.expiredAfter) * 1000, 0) +
+                                tr(" ms，重连将复位并暂停", " ms. Reconnecting resets and pauses.")
+                          : tr("启动 Mac 或 Ubuntu 服务，经 USB 连接",
+                               "Run the companion on Mac or Ubuntu over USB.")
+                    : tr("独立运行，无需电脑。切换物理引擎将复位",
+                         "No computer needed. Changing engine resets physics."));
         button(row(585, 0, 3), tr("复位", "Reset"), Action::Reset);
         button(row(585, 1, 3), tr("单步", "Step"), Action::Single, 0,
                enabled(c.available() && c.paused));
         button(row(585, 2, 3), tr("重新连接", "Reconnect"), Action::Reconnect, 0, enabled(c.host));
         line(707);
         label({44, 728, 580, 62}, tr("控制算法", "Policy"), Style::Label, 41);
-        for (int i = 0; i < 3; ++i) {
-            std::string text = i == 0   ? tr("手动控制", "Manual")
-                               : i == 1 ? tr("垂直抓取", "Vertical lift")
-                                        : tr("外部算法", "Host policy");
-            button(row(806, i, 3), text,
-                   i == 0   ? Action::Manual
-                   : i == 1 ? Action::Algorithm
-                            : Action::Plugin,
-                   0,
-                   !c.available() || (i == 2 && (!c.host || !c.link.plugin))
-                       ? Style::Disabled
-                       : yes(int(c.mode) == i),
-                   35);
-        }
+        auto option = [&](int i, const std::string& caption, Action action, Mode mode,
+                          bool active) {
+            button(row(806, i, 4), caption, action, 0,
+                   !c.available() || !active ? Style::Disabled : yes(c.mode == mode), 32);
+        };
+        bool tracked = m.body && BodyTrim::available(c.body);
+        option(0, tr("手动控制", "Manual"), Action::Manual, Mode::Direct, true);
+        option(1, tr("垂直抓取", "Vertical lift"), Action::Algorithm, Mode::Lift, true);
+        option(2, tr("腰踝微调", "Body trim"), Action::Trim, Mode::Trim, tracked);
+        option(3, tr("外部算法", "Host policy"), Action::Plugin, Mode::Host,
+               c.host && c.link.plugin);
         info(915, c.mode == Mode::Lift   ? tr("按运行，抓起夹爪下方的小物品再放回",
                                               "Press Run to lift an object and put it down.")
                   : c.mode == Mode::Host ? tr("按运行，使用主机已加载的算法",
                                               "Press Run to use the loaded host policy.")
-                                         : tr("外部算法由主机加载，停下后可以手动接管",
-                                              "Load a policy on the host or take manual control."));
+                  : c.mode == Mode::Trim ? tr("站稳按运行，轻移腰部，末端最多平移 3 厘米",
+                                              "Stand still, run, then shift hips. Limit 3 cm.")
+                  : !m.body              ? tr("腰踝微调需要在操控的输入设备里启用身体追踪",
+                                              "Enable body input in Control / Input for trim.")
+                  : !tracked ? tr("请校准腰部和双踝，双脚分开站稳",
+                                  "Calibrate waist and both ankles. Stand feet apart.")
+                             : tr("选择控制算法，再按运行", "Select a policy, then press Run."));
     } else if (m.page == Page::Devices) {
         header(tr("输入设备", "Input devices"), tr("设备由系统识别", "Detected by OpenXR"));
         auto state = [&](int y, std::string name, bool left, bool right) {
@@ -632,9 +682,12 @@ inline Sheet dashboard(const Workcell& c, const Menu& m) {
                      "Palm up or squeeze both grips to recall the menu."));
         info(724, tr("在仿真里选垂直抓取，按运行即可看抓取演示。",
                      "Try Vertical lift in Physics, then press Run."));
-        button(row(881, 0, 3), tr("重新居中", "Recenter"), Action::Center);
-        button(row(881, 1, 3), tr("English", "简体中文"), Action::Language);
-        page(row(881, 2, 3), tr("输入设备", "Input devices"), Page::Devices);
+        button(row(881, 0, 4), tr("重新居中", "Recenter"), Action::Center, 0, Style::Key, 33);
+        button(row(881, 1, 4),
+               m.dockRight ? tr("菜单移到左侧", "Dock left") : tr("菜单移到右侧", "Dock right"),
+               Action::DockSide, 0, Style::Key, 32);
+        button(row(881, 2, 4), tr("English", "简体中文"), Action::Language, 0, Style::Key, 33);
+        page(row(881, 3, 4), tr("输入设备", "Inputs"), Page::Devices, Style::Key, 33);
     }
     return sheet;
 }

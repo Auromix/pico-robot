@@ -2,7 +2,7 @@
 
 import math
 
-import botanical
+import reading
 from design import Form
 
 F = -0.8
@@ -18,12 +18,46 @@ def lounge_chair(d, x, y, yaw):
         )
 
     for s in (-1, 1):
-        d.rod("walnut", p(0.346 * s, -0.319, 0.026), p(0.346 * s, 0.296, 0.461), 0.032, 14)
-        d.rod("walnut", p(0.346 * s, 0.316, 0.028), p(0.346 * s, -0.241, 0.503), 0.031, 14)
-        d.rod("nut", p(0.346 * s, -0.156, 0.244), p(0.346 * s, -0.238, 0.565), 0.024, 12)
-        d.rod("nut", p(0.346 * s, 0.124, 0.227), p(0.346 * s, 0.363, 0.642), 0.027, 12)
-        for yy in [-0.317, 0.314]:
-            d.disk("walnut", *p(0.346 * s, yy, 0.017), 0.035, 0.032)
+        d.mark("lounge_chair/frame")
+        # Join the leg ends to level glides. The crossed frame carries the
+        # seat through two rails and the side braces below the arm pads.
+        for start, end, z1, radius in [
+            (-0.319, 0.296, 0.461, 0.032),
+            (0.316, -0.241, 0.503, 0.031),
+        ]:
+            a, b = p(0.346 * s, start, 0.036), p(0.346 * s, end, z1)
+            d.rod("walnut", a, b, radius, 18)
+            d.oval("walnut", *a, 0.065, 0.065, 0.062, n=14)
+            d.oval("walnut", *b, 0.064, 0.064, 0.064, n=14)
+            d.disk("bronze", *p(0.346 * s, start, 0.009), 0.029, 0.010, 18)
+            d.disk("rubber", *p(0.346 * s, start, 0.0025), 0.027, 0.005, 18)
+            d.solid.append(
+                {
+                    "shape": "capsule",
+                    "center": tuple((v + w) * 0.5 for v, w in zip(a, b)),
+                    "size": (2 * radius, 2 * radius, math.dist(a, b) + radius * 2),
+                    "yaw": yaw,
+                    "pitch": math.atan2(start - end, z1 - 0.036),
+                }
+            )
+        d.rod("nut", p(0.346 * s, -0.156, 0.244), p(0.346 * s, -0.238, 0.58), 0.024, 14)
+        d.rod("nut", p(0.346 * s, 0.124, 0.227), p(0.346 * s, 0.363, 0.642), 0.027, 14)
+        # Recessed pins at each mortise and a slotted screw at the pivot.
+        for yy, zz in [(-0.236, 0.57), (0.342, 0.624), (-0.018, 0.245)]:
+            width = 0.026 if zz > 0.5 else 0.043
+            d.rod("bronze", p(0.355 * s, yy, zz), p(0.38 * s, yy, zz), width * 0.5, 16)
+            d.rod("gold", p(0.378 * s, yy, zz), p(0.381 * s, yy, zz), width * 0.39, 16)
+            d.box(
+                "shadow",
+                *p(0.381 * s, yy, zz),
+                0.001,
+                0.65 * width,
+                0.0022,
+                0,
+                yaw,
+                tilt=0.38,
+            )
+        d.mark("lounge_chair/left_arm" if s < 0 else "lounge_chair/right_arm")
         d.box(
             "nut",
             *p(0.346 * s, 0.023, 0.612),
@@ -36,12 +70,28 @@ def lounge_chair(d, x, y, yaw):
             solid=True,
         )
         d.box(
-            "leather_dark", *p(0.346 * s, -0.006, 0.631), 0.076, 0.458, 0.065, 0.03, yaw, tilt=0.087
+            "leather_dark",
+            *p(0.346 * s, -0.006, 0.631),
+            0.076,
+            0.458,
+            0.065,
+            0.03,
+            yaw,
+            tilt=0.087,
         )
-        d.oval("gold", *p(0.377 * s, -0.014, 0.248), 0.017, 0.039, 0.039, yaw, n=10)
-        d.rod("nut", p(0.311 * s, 0.114, 0.275), p(0.311 * s, 0.464, 0.871), 0.021, 12)
-    for b, z in [(-0.25, 0.358), (0.242, 0.317), (0.43, 0.797)]:
-        d.rod("nut", p(-0.345, b, z), p(0.345, b, z), 0.022, 12)
+    d.mark("lounge_chair/frame")
+    for b, z in [(-0.25, 0.358), (0.242, 0.317)]:
+        d.rod("nut", p(-0.345, b, z), p(0.345, b, z), 0.022, 16)
+        for s in (-1, 1):
+            d.rod(
+                "bronze",
+                p(s * 0.345, b, z),
+                p(s * 0.345, b * 0.88, z + 0.089),
+                0.018,
+                12,
+            )
+            d.rod("gold", p(s * 0.335, b, z), p(s * 0.37, b, z), 0.012, 16)
+    d.mark("lounge_chair/seat")
     d.cushion(
         "leather",
         *p(0, -0.013, 0.408),
@@ -53,6 +103,7 @@ def lounge_chair(d, x, y, yaw):
         tilt=-0.135,
         solid=True,
     )
+    d.mark("lounge_chair/backrest")
     d.cushion(
         "leather",
         *p(0, 0.302, 0.661),
@@ -65,27 +116,95 @@ def lounge_chair(d, x, y, yaw):
         solid=True,
         welt=False,
     )
+    # Build the frame in the inclined coordinates of the leather back. Each
+    # strap laps both rails and returns around a pair of recessed fasteners.
+    tilt = -0.373
+
+    def back(a, b, z):
+        return p(
+            a,
+            0.302 + b * math.cos(tilt) - z * math.sin(tilt),
+            0.661 + b * math.sin(tilt) + z * math.cos(tilt),
+        )
+
+    d.mark("lounge_chair/back")
+    for side in (-1, 1):
+        d.box(
+            "walnut",
+            *back(side * 0.287, 0.115, -0.045),
+            0.047,
+            0.054,
+            0.56,
+            0.019,
+            yaw,
+            tilt=tilt,
+        )
+        foot = back(0.287 * side, 0.115, -0.293)
+        d.rod("walnut", foot, p(0.346 * side, 0.284, 0.444), 0.022, 18)
+        d.rod(
+            "bronze",
+            p(0.337 * side, 0.32, 0.441),
+            back(side * 0.287, 0.13, -0.198),
+            0.012,
+            12,
+        )
+    for z in (-0.214, 0.203):
+        d.box("nut", *back(0, 0.115, z), 0.571, 0.041, 0.04, 0.011, yaw, tilt=tilt)
     for k in range(6):
+        d.mark(f"lounge_chair/sling_{k + 1}")
+        u = (k - 2.5) * 0.088
         d.box(
             "leather_dark",
-            *p(-0.258 + k * 0.103, 0.395, 0.613),
-            0.062,
-            0.032,
-            0.509,
-            0.013,
+            *back(u, 0.140, -0.0055),
+            0.061,
+            0.012,
+            0.46,
+            0.005,
             yaw,
-            tilt=-0.38,
+            tilt=tilt,
         )
+        for z in (-0.214, 0.203):
+            d.box(
+                "leather_dark",
+                *back(u, 0.12, z + math.copysign(0.019, z)),
+                0.061,
+                0.048,
+                0.009,
+                0.004,
+                yaw,
+                tilt=tilt,
+            )
+            d.rod("bronze", back(u, 0.145, z), back(u, 0.147, z), 0.009, 14)
+            d.oval("gold", *back(u, 0.146, z), 0.012, 0.006, 0.012, yaw, n=10)
+            for sign in [-1, 1]:
+                d.box(
+                    "nut",
+                    *back(u + sign * 0.025, 0.146, z),
+                    0.0008,
+                    0.001,
+                    0.02,
+                    0.0003,
+                    yaw,
+                    tilt=tilt,
+                )
 
 
 def living(d):
+    d.mark("rug/carpet")
     d.group = "Living"
     # Woven field with a narrow bound edge, overlaid interrupted warp stripes.
     d.box("weave", 6.702, 2.135, -0.792, 4.908, 3.456, 0.016, 0.005)
     for j in [-1, 1]:
         for k in range(3):
             d.box(
-                "weft", 6.702 + j * (2.208 + 0.045 * k), 2.135, -0.783, 0.012, 3.444, 0.002, 0.001
+                "weft",
+                6.702 + j * (2.208 + 0.045 * k),
+                2.135,
+                -0.783,
+                0.012,
+                3.444,
+                0.002,
+                0.001,
             )
         d.box("weft", 6.702, 2.135 + j * 1.715, -0.784, 4.908, 0.019, 0.011, 0.005)
         for i in range(114):
@@ -105,11 +224,37 @@ def living(d):
     for i, x in enumerate([5.344, 6.427, 7.51, 8.593]):
         y = 3.233 if i else 2.527
         length = 1.04 if i else 2.454
-        d.box("walnut", x, y, -0.708, 0.91, length - 0.144, 0.151, 0.034)
-        d.box("twine", x, y, -0.569, 1.083, length, 0.222, 0.057, solid=True)
-        d.box("piping", x, y, -0.508, 1.083, length, 0.007, 0.003)
-        d.cushion("boucle", x, y - 0.105, -0.384, 1.064, length - 0.206, 0.211, 0.083, solid=True)
+        d.mark(f"sectional/base_{i + 1}")
+        d.box("walnut", x, y, -0.708, 0.91, length - 0.144, 0.152, 0.034)
+        d.cushion(
+            "twine",
+            x,
+            y,
+            -0.569,
+            1.083,
+            length,
+            0.222,
+            0.057,
+            solid=True,
+            detail=0.14 + i * 0.16,
+        )
+        d.mark(f"sectional/seat_{i + 1}")
+        seat = d.cushion(
+            "boucle",
+            x,
+            y - 0.105,
+            -0.384,
+            1.064,
+            length - 0.206,
+            0.211,
+            0.083,
+            solid=True,
+        )
+        if i == 0:
+            chaise = seat
+        d.mark(f"sectional/back_{i + 1}")
         d.box("twine", x, 3.69, -0.327, 1.083, 0.248, 0.79, 0.076, solid=True)
+        d.mark(f"sectional/backrest_{i + 1}")
         d.cushion(
             "boucle",
             x,
@@ -125,122 +270,62 @@ def living(d):
             welt=False,
         )
     for x in [4.688, 9.245]:
-        d.cushion("twine", x, 3.29, -0.358, 0.244, 1.064, 0.586, 0.104, solid=True, welt=False)
-        d.box("piping", x, 3.29, -0.583, 0.249, 1.073, 0.008, 0.003)
+        d.mark("sectional/left_arm" if x < 7 else "sectional/right_arm")
+        d.cushion("twine", x, 3.29, -0.358, 0.244, 1.064, 0.586, 0.104, solid=True)
+    d.mark("sectional/pillow_olive")
     d.pillow("olive", 5.105, 3.102, -0.034, 0.26, 1.146, -0.428, 0.078)
+    d.mark("sectional/pillow_check")
     d.pillow("check", 5.446, 2.901, -0.094, -0.162, 0.976, -0.566, 0.173)
+    d.mark("sectional/pillow_rust")
     d.pillow("rust", 6.83, 3.037, -0.084, 0.032, 0.943, -0.386, -0.169)
+    d.mark("sectional/pillow_linen")
     d.pillow("linen", 8.651, 3.01, -0.031, -0.489, 1.156, -0.37, 0.075)
+    d.mark("sectional/pillow_slate")
     d.pillow("slate", 8.125, 2.926, -0.087, -0.084, 0.914, -0.409, 0.124)
-    for cloth, col in [("blanket", "rust"), ("border", "copper"), ("fringe", "copper")]:
-        d.add(Form(cloth, col, (5.288, 2.307, -0.264), (0.643, 1.34, 0.382)))
-    # A subtle, asymmetric fold in the wool where the throw turns over the rail.
-    d.add(Form("selvedge_stripe", "bone", (5.288, 2.307, -0.264), (0.643, 1.34, 0.382)))
+    d.mark("sectional/throw")
+    # The drape, hems and tassels all follow the same deformed seat.
+    for cloth, col in [
+        ("blanket", "rust"),
+        ("border", "rust_welt"),
+        ("fringe", "copper"),
+        ("selvedge_stripe", "bone"),
+    ]:
+        d.add(
+            Form(
+                cloth,
+                col,
+                (5.288, 2.307, -0.264),
+                (0.643, 1.34, 0.382),
+                data=(chaise.data[0], chaise.center, chaise.size, chaise.edge),
+            )
+        )
     # Recessed edge reveal and travertine top over paired fluted pedestals.
+    d.mark("coffee_table/slab")
     d.group = "Coffee"
     d.box("travertine", 6.96, 1.98, -0.457, 1.482, 0.851, 0.054, 0.022, solid=True)
     d.box("walnut", 6.96, 1.98, -0.492, 1.416, 0.803, 0.018, 0.008)
     for x in [6.514, 7.406]:
+        d.mark("coffee_table/left_pedestal" if x < 7 else "coffee_table/right_pedestal")
         d.disk("walnut", x, 1.98, -0.64, 0.203, 0.281, 36, solid=True)
+        d.disk("rubber", x, 1.98, -0.782, 0.198, 0.004, 36)
         for j in range(36):
             a = j * math.pi / 18
             d.disk(
-                "nut", x + 0.203 * math.cos(a), 1.98 + 0.203 * math.sin(a), -0.642, 0.0159, 0.28, 8
+                "nut",
+                x + 0.203 * math.cos(a),
+                1.98 + 0.203 * math.sin(a),
+                -0.642,
+                0.0159,
+                0.28,
+                8,
             )
         for z in (-0.766, -0.512):
             d.disk("bronze", x, 1.98, z, 0.215, 0.019, 36)
     d.group = "Reading"
-    d.lathe(
-        "nut",
-        8.797,
-        2.047,
-        -0.782,
-        [
-            (0, 0),
-            (0.271, 0),
-            (0.28, 0.008),
-            (0.28, 0.024),
-            (0.149, 0.222),
-            (0.116, 0.317),
-            (0.179, 0.425),
-            (0.204, 0.439),
-            (0, 0.439),
-        ],
-        32,
-    )
-    d.solid.append(
-        {
-            "center": (8.797, 2.047, -0.57),
-            "size": (0.441, 0.441, 0.418),
-            "yaw": 0,
-            "shape": "cylinder",
-        }
-    )
-    d.disk("stone", 8.797, 2.047, -0.329, 0.318, 0.04, 48, solid=True)
-    for i, (m, z, w, h) in enumerate(
-        [
-            ("forest", -0.284, 0.248, 0.027),
-            ("pages", -0.253, 0.237, 0.024),
-            ("rust", -0.225, 0.226, 0.031),
-        ]
-    ):
-        d.box(m, 8.733, 2.023, z, w, 0.16, h, 0.003, 0.23 - i * 0.12)
-    d.lathe(
-        "terra",
-        8.886,
-        2.118,
-        -0.307,
-        [
-            (0, 0),
-            (0.059, 0),
-            (0.091, 0.135),
-            (0.084, 0.169),
-            (0.051, 0.197),
-            (0.049, 0.262),
-            (0.037, 0.265),
-            (0.033, 0.24),
-            (0, 0.22),
-        ],
-        28,
-    )
-    for j in range(9):
-        t = j * 2.2
-        h = 0.158 - 0.057 * math.sin(j * 8)
-        dst = (8.886 + 0.111 * math.cos(t), 2.118 + 0.111 * math.sin(t), h)
-        d.rod("stem", (8.886, 2.118, -0.074), dst, 0.0035, 6)
-        if j in (0, 1, 2, 6, 8):
-            botanical.flower(d, *dst, t, 0.039 + 0.004 * math.cos(j * 2))
-        d.add(Form("leaf", "moss", dst, (0.11, 0.088, 0.032), (0.28, -0.556, t), data=(j * 0.73,)))
-    d.pot(3.48, 3.521, F, 1.637, "walnut", 29)
-    lounge_chair(d, 3.876, 1.529, 2.078)
-    # Adjustable brass floor light with a tapered textile shade, a real cable and a switch.
-    d.disk("bronze", 4.263, 3.057, -0.78, 0.197, 0.038, 38)
-    d.disk("gold", 4.263, 3.057, -0.753, 0.058, 0.016)
-    d.rod("bronze", (4.263, 3.057, -0.742), (4.263, 3.057, 1.022), 0.014)
-    d.disk("gold", 4.263, 3.057, 0.662, 0.033, 0.083)
-    d.oval("light", 4.263, 3.057, 0.786, 0.105, 0.105, 0.183, n=18)
-    d.lathe(
-        "canvas",
-        4.263,
-        3.057,
-        0.681,
-        [(0.307, 0), (0.231, 0.343), (0.227, 0.343), (0.303, 0), (0.307, 0)],
-        56,
-    )
-    for i in range(32):
-        a = i * math.pi / 16
-        d.rod(
-            "ivory",
-            (4.263 + 0.309 * math.cos(a), 3.057 + 0.309 * math.sin(a), 0.686),
-            (4.263 + 0.231 * math.cos(a), 3.057 + 0.231 * math.sin(a), 1.025),
-            0.003,
-            5,
-        )
-    d.rod("gold", (4.404, 3.012, 0.744), (4.404, 3.012, 0.546), 0.002, 6)
-    d.oval("nut", 4.404, 3.012, 0.539, 0.019, 0.019, 0.03, n=8)
-    for j in range(13):
-
-        def a(t):
-            return (4.27 + 0.249 * math.sin(t * 0.47), 3.068 + t * 0.11, -0.796)
-
-        d.rod("ink", a(j), a(j + 1), 0.004, 5)
+    reading.side_table(d)
+    d.mark("tree/plant")
+    d.pot(3.627, 3.492, F, 1.637, "walnut", 29)
+    reading.obstacle(d, (3.627, 3.492, F + 0.27), (0.56, 0.56, 0.54))
+    lounge_chair(d, 3.716, 1.529, 2.078)
+    d.mark()
+    reading.floor_lamp(d)

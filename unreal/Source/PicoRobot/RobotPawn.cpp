@@ -1,5 +1,6 @@
 #include "RobotPawn.h"
 #include "Camera/CameraComponent.h"
+#include "CloudTour.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -9,6 +10,9 @@
 #include "IHandTracker.h"
 #include "IXRTrackingSystem.h"
 #include "InputAction.h"
+#if PLATFORM_MAC && !WITH_EDITOR
+#include "Mac/PreviewPointer.h"
+#endif
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -20,6 +24,7 @@
 #if PLATFORM_ANDROID
 #include "Android/AndroidApplication.h"
 #include "Android/AndroidJNI.h"
+#include "Android/AndroidPlatformMisc.h"
 #endif
 
 namespace {
@@ -33,6 +38,24 @@ std::string Read(const FString& Path, int32 Limit) {
         !Data.Num())
         return {};
     return std::string(reinterpret_cast<const char*>(Data.GetData()), Data.Num());
+}
+std::string ReadLayout(const pr::World& World) {
+    auto Path = LayoutFile(World);
+#if PLATFORM_ANDROID && UE_BUILD_SHIPPING && USE_ANDROID_FILE
+    // UE 5.8 uses the private internal directory in Shipping. A Development
+    // build installed under the same package and certificate used the app's
+    // external files directory. Never replace a newer save or write on load.
+    if (!IFileManager::Get().FileExists(*Path)) {
+        FString Root = FAndroidMisc::GamePersistentDownloadDir();
+        if (!Root.IsEmpty()) {
+            FString Project = FApp::GetProjectName();
+            Path = Root / TEXT("UnrealGame") / Project / Project / TEXT("Saved/Layouts") /
+                   FPaths::GetCleanFilename(Path);
+        }
+    }
+#endif
+    // Workcell::begin validates the fingerprint, object order and every placement.
+    return Read(Path, 16384);
 }
 bool SaveLayout(const pr::World& World, const std::string& Data) {
     auto File = LayoutFile(World);
@@ -66,6 +89,8 @@ constexpr FViewpoint Review[] = {
     {TEXT("rangefinder"), {7.327f, 1.807f, -.192f}, {7.437f, 2.222f, -.419f}, 62},
     {TEXT("grain"), {.47f, -.515f, .183f}, {.285f, -.059f, .033f}, 66},
     {TEXT("reading"), {3.062f, .379f, .219f}, {4.162f, 1.656f, -.17f}, 32},
+    {TEXT("binding"), {5.995f, .626f, .471f}, {5.327f, 1.66f, -.291f}, 40},
+    {TEXT("petals"), {7.923f, 1.019f, .237f}, {8.796f, 2.069f, -.106f}, 36},
     {TEXT("clock"), {14.005f, 2.983f, .022f}, {13.638f, 3.36f, -.171f}, 48},
     {TEXT("touch"), {.197f, -.621f, .253f}, {.024f, -.064f, .036f}, 40},
     {TEXT("kitchen"), {1.624f, 1.289f, .734f}, {-1.852f, .066f, .14f}, 19},
@@ -78,6 +103,7 @@ constexpr FViewpoint Review[] = {
     {TEXT("entry"), {2.216f, -3.778f, .69f}, {2.634f, -6.639f, .071f}, 19},
     {TEXT("laundry"), {.219f, -4.376f, .761f}, {-.871f, -6.61f, .032f}, 19},
     {TEXT("guest"), {13.581f, -4.028f, .718f}, {15.149f, -6.456f, .101f}, 19},
+    {TEXT("fold"), {14.129f, -4.517f, .428f}, {14.805f, -5.292f, -.115f}, 35},
     {TEXT("play"), {8.945f, -3.876f, .62f}, {10.635f, -6.118f, -.081f}, 19},
     {TEXT("bath"), {10.632f, -1.686f, .7f}, {11.343f, .905f, .356f}, 19},
 };
@@ -95,6 +121,9 @@ struct FRobotStage {
 #endif
     int32 Frames = 0, HeadSamples = 0, ControllerSamples = 0, HandSamples = 0;
     float Pitch = -.16f, Yaw = 0;
+#if PLATFORM_MAC && !WITH_EDITOR
+    FPreviewPointer WindowPointer;
+#endif
 #if !UE_BUILD_SHIPPING
     bool bSmoke = FParse::Param(FCommandLine::Get(), TEXT("PicoSmoke"));
     bool bUsb = FParse::Param(FCommandLine::Get(), TEXT("PicoUSB"));
@@ -111,6 +140,11 @@ struct FRobotStage {
     }
     float MaxHeight = 0;
     double ShotTime = 0;
+#if WITH_EDITOR
+    TUniquePtr<robotview::FCloudTour> Tour;
+    int32 Settled = 0;
+    double PendingSince = -1;
+#endif
 #endif
 };
 ARobotPawn::ARobotPawn() {
@@ -171,12 +205,18 @@ void ARobotPawn::BeginPlay() {
     bool bUseSaved = true;
 #if !UE_BUILD_SHIPPING
     bUseSaved = !S.bSmoke && !S.bGallery;
+#if WITH_EDITOR
+    const TCHAR* Args = FCommandLine::Get();
+    if (FParse::Param(Args, TEXT("PicoTour")) && FParse::Param(Args, TEXT("NoHMD")) &&
+        FParse::Param(Args, TEXT("RenderOffscreen")) && S.bGallery && !S.bViewsOnly && !S.bSmoke &&
+        !S.bUsb)
+        S.Tour = MakeUnique<robotview::FCloudTour>();
+#endif
 #endif
     S.bLive = S.View.Open(Anchor) && S.Op.cell.begin(
                                          S.Local, S.FirstFrame,
                                          [bUseSaved](const pr::World& World) {
-                                             return bUseSaved ? Read(LayoutFile(World), 16384)
-                                                              : std::string{};
+                                             return bUseSaved ? ReadLayout(World) : std::string{};
                                          },
                                          SaveLayout);
     if (!S.bLive) {
@@ -205,6 +245,12 @@ void ARobotPawn::Suspend() {
     Stage->Op.resetHands();
     Stage->bPinch[0] = Stage->bPinch[1] = false;
     Stage->bHadFocus = false;
+#if PLATFORM_MAC && !WITH_EDITOR
+    Stage->WindowPointer.Reset();
+#endif
+#if PLATFORM_ANDROID
+    Stage->CheckAccessAt = 0;
+#endif
     PicoBodyInput(false);
 }
 void ARobotPawn::EndPlay(const EEndPlayReason::Type Reason) {
@@ -225,10 +271,19 @@ void ARobotPawn::Tick(float Dt) {
     pr::Observation Input;
     auto XR = GEngine->XRSystem;
     bool UseHMD = XR.IsValid() && XR->IsHeadTrackingAllowedForWorld(*GetWorld());
+#if WITH_EDITOR && !UE_BUILD_SHIPPING
+    if (!UseHMD && S.Tour) {
+        S.Tour->Tick(S.View, Op, Camera, Now);
+        return;
+    }
+#endif
     if (UseHMD) {
 #if PLATFORM_ANDROID
+        S.bWarned = false;
         if (Now >= S.CheckAccessAt) {
-            S.CheckAccessAt = Now + 1;
+            if (S.CheckAccessAt == 0)
+                Op.menu.handAccess = 2;
+            S.CheckAccessAt = Now + (Op.menu.handAccess == 2 ? .1 : 1.);
             if (JNIEnv* Env = FAndroidApplication::GetJavaEnv()) {
                 static jmethodID Query =
                     FJavaWrapper::FindMethod(Env, FJavaWrapper::GameActivityClassID,
@@ -244,6 +299,9 @@ void ARobotPawn::Tick(float Dt) {
 #endif
         FQuat Q = FQuat::Identity;
         FVector P = FVector::ZeroVector;
+        auto Space = XR->GetTrackingOrigin();
+        Input.floorRelative =
+            Space == EHMDTrackingOrigin::Stage || Space == EHMDTrackingOrigin::LocalFloor;
         Input.valid = XR->GetCurrentPose(IXRTrackingSystem::HMDDeviceId, Q, P);
         Input.tracked = Input.valid && XR->IsTracking(IXRTrackingSystem::HMDDeviceId);
         Input.head = robotview::PoseOf(P, Q);
@@ -251,8 +309,12 @@ void ARobotPawn::Tick(float Dt) {
             ++S.HeadSamples;
         auto* Enhanced = Cast<UEnhancedInputComponent>(InputComponent);
         auto& Features = IModularFeatures::Get();
-        auto Trackers = Features.GetModularFeatureImplementations<IHandTracker>(
-            IHandTracker::GetModularFeatureName());
+        // Even valid-looking cached keypoints must not trigger a gesture while permission is
+        // pending or denied. Motion controllers have their own tracking path.
+        TArray<IHandTracker*> Trackers;
+        if (Op.menu.acceptsHands())
+            Trackers = Features.GetModularFeatureImplementations<IHandTracker>(
+                IHandTracker::GetModularFeatureName());
         for (int I = 0; I < 2; ++I) {
             auto& D = Input.device[I];
             const auto* Aim = Wands[2 * I].Get();
@@ -279,35 +341,33 @@ void ARobotPawn::Tick(float Dt) {
                 bool bTracked = false;
                 if (!Tracker->IsHandTrackingStateValid() ||
                     !Tracker->GetAllKeypointStates(Which, Poses, Rotations, Radii, bTracked) ||
-                    !bTracked || Poses.Num() < 26 || Rotations.Num() < 26)
+                    !bTracked || Poses.Num() < pr::HandJoints::Count || Rotations.IsEmpty())
                     continue;
-                auto Base = GetActorTransform();
-                for (int J = 0; J < 26; ++J) {
-                    if (Poses[J].ContainsNaN())
-                        continue;
-                    D.skeleton[J] = robotview::Metres(Base.InverseTransformPosition(Poses[J]));
-                    D.visible |= 1u << J;
+                using Joints = pr::HandJoints;
+                static_assert(int(EHandKeypoint::Palm) == Joints::Palm &&
+                              int(EHandKeypoint::Wrist) == Joints::Wrist &&
+                              int(EHandKeypoint::ThumbTip) == Joints::ThumbTip &&
+                              int(EHandKeypoint::IndexTip) == Joints::IndexTip &&
+                              int(EHandKeypoint::IndexProximal) == Joints::IndexBase &&
+                              int(EHandKeypoint::LittleProximal) == Joints::LittleBase &&
+                              int(EHandKeypoint::LittleTip) + 1 == Joints::Count);
+                const auto Base = GetActorTransform();
+                Joints Frame;
+                for (int J = 0; J < Joints::Count; ++J) {
+                    if (!Poses[J].ContainsNaN())
+                        Frame.set(J, robotview::Metres(Base.InverseTransformPosition(Poses[J])));
                 }
-                constexpr int Thumb = int(EHandKeypoint::ThumbTip),
-                              Index = int(EHandKeypoint::IndexTip);
-                if (!(D.visible & (1u << Thumb)) || !(D.visible & (1u << Index)))
+                if (Rotations[Joints::Palm].ContainsNaN() ||
+                    !Rotations[Joints::Palm].IsNormalized())
+                    Frame.orientation = {0, 0, 0, 0};
+                else
+                    Frame.orientation =
+                        robotview::PoseOf(FVector::ZeroVector,
+                                          Base.InverseTransformRotation(Rotations[Joints::Palm]))
+                            .r;
+                if (!pr::sampleHand(D, Frame, I, S.bPinch[I]))
                     continue;
-                constexpr uint32 PalmBits = (1u << 0) | (1u << 1) | (1u << 7) | (1u << 22);
-                const auto Across = (D.skeleton[7] - D.skeleton[22]).norm();
-                if ((D.visible & PalmBits) != PalmBits || Across < .017f || Across > .155f)
-                    continue; // Some runtimes signal success while returning empty joint arrays.
-                D.fingers = true;
-                D.hand = (D.skeleton[Thumb] + D.skeleton[Index]) * .5f;
-                D.palm = robotview::PoseOf(Base.InverseTransformPosition(Poses[0]),
-                                           Base.InverseTransformRotation(Rotations[0]));
-                D.palmValid = D.palm.valid();
-                // Finger direction and metacarpal order are independent of vendor palm axes.
-                auto A = D.skeleton[7] - D.skeleton[1], B = D.skeleton[22] - D.skeleton[1];
-                auto Normal = A.cross(B).normalized() * (I ? 1.f : -1.f);
-                D.palmUp = Normal.z > .72f && (D.skeleton[10] - D.skeleton[1]).norm() > .125f;
-                S.bPinch[I] =
-                    (D.skeleton[Thumb] - D.skeleton[Index]).norm() < (S.bPinch[I] ? .036f : .023f);
-                D.pinch = S.bPinch[I];
+                S.bPinch[I] = D.pinch;
                 ++S.HandSamples;
                 break;
             }
@@ -329,6 +389,10 @@ void ARobotPawn::Tick(float Dt) {
             auto Key = [&](const FKey& K) { return PC->WasInputKeyJustPressed(K); };
             auto Held = [&](const FKey& K) { return PC->IsInputKeyDown(K) ? 1.f : 0.f; };
             auto Send = [&](pr::Action Act, int Arg = 0) { Op.action({Act, Arg}, Now); };
+            pr::Vec Move{Held(EKeys::D) - Held(EKeys::A), Held(EKeys::W) - Held(EKeys::S),
+                         Held(EKeys::E) - Held(EKeys::Q)};
+            if (!Held(EKeys::LeftMouseButton) && !Held(EKeys::RightMouseButton))
+                Op.movePreview(Move, Dt * (Held(EKeys::LeftShift) ? .28f : 1.f));
             S.Yaw += (Held(EKeys::Left) - Held(EKeys::Right)) * Dt;
             S.Pitch =
                 FMath::Clamp(S.Pitch + (Held(EKeys::Up) - Held(EKeys::Down)) * Dt, -1.1f, .9f);
@@ -355,7 +419,17 @@ void ARobotPawn::Tick(float Dt) {
             if (Key(EKeys::M))
                 Send(pr::Action::Hide);
             FVector Position, Direction;
-            if (PC->DeprojectMousePositionToWorld(Position, Direction)) {
+            bool Click = Held(EKeys::LeftMouseButton) > 0;
+#if PLATFORM_MAC && !WITH_EDITOR
+            const bool Local = S.WindowPointer.Read(*PC, Position, Direction, Click);
+            // Apply a click at its actual position, without interpolation from
+            // the previous controller ray when the pointer has just moved.
+            if (Local && Click && !Op.before[1])
+                Op.rig[1].valid = false;
+#else
+            constexpr bool Local = false;
+#endif
+            if (Local || PC->DeprojectMousePositionToWorld(Position, Direction)) {
                 auto& D = Input.device[1];
                 D.aimValid = true;
                 D.aim = robotview::PoseOf(GetActorTransform().InverseTransformPosition(Position),
@@ -363,7 +437,7 @@ void ARobotPawn::Tick(float Dt) {
                                               .InverseTransformVectorNoScale(Direction)
                                               .Rotation()
                                               .Quaternion());
-                D.trigger = Held(EKeys::LeftMouseButton);
+                D.trigger = Click ? 1.f : 0.f;
                 D.squeeze = Held(EKeys::RightMouseButton);
             }
         }
@@ -377,6 +451,10 @@ void ARobotPawn::Tick(float Dt) {
         bReview = (S.bSmoke || S.bGallery) && FParse::Param(FCommandLine::Get(), TEXT("NoHMD"));
 #endif
         if (!bReview) {
+            // A runtime can drop the session before broadcasting the focus event.
+            // Stop the companion and release any captured gesture on that frame.
+            if (S.bHadFocus)
+                Suspend();
             if (!S.bWarned) {
                 UE_LOG(LogTemp, Warning, TEXT("PicoRobot waiting for immersive OpenXR session"));
                 S.bWarned = true;
@@ -422,8 +500,20 @@ void ARobotPawn::Tick(float Dt) {
     }
 #endif
     Op.update(Input, Focus, Dt, Now);
-    if (!Op.centered)
+    if (!Op.centered) {
+#if !UE_BUILD_SHIPPING
+        // A runtime may return a valid pose before both tracking flags and
+        // focus are ready. Report readiness without logging any coordinates.
+        if (UseHMD && Now - S.LastStats >= 5) {
+            UE_LOG(LogTemp, Display,
+                   TEXT("PicoRobot awaiting first pose focus=%d valid=%d tracked=%d usable=%d"),
+                   int(Focus), int(Input.valid), int(Input.tracked), int(Input.head.valid()));
+            S.LastStats = Now;
+        }
+#endif
         return;
+    }
+    pr::Vec ViewPosition = Op.head.p;
 #if !UE_BUILD_SHIPPING
     if (S.bGallery && !UseHMD && S.Index >= 0 && S.Index < int32(UE_ARRAY_COUNT(Review))) {
         const auto& View = Review[S.Index];
@@ -432,7 +522,13 @@ void ARobotPawn::Tick(float Dt) {
                 Cell.finishEdit(false);
             if (Cell.model != View.Robot)
                 Cell.selectRobot(View.Robot);
-            if (View.Lens == -2 && Cell.edit())
+            // Exercise the same preview path used by the edit menu without writing a layout.
+            if (FParse::Param(FCommandLine::Get(), TEXT("PicoWithoutDecorations")) && Cell.edit()) {
+                for (int I = 0; I < Cell.world().count; ++I)
+                    if (Cell.world().items[I].decoration.exists() &&
+                        Cell.editor.pick(Cell.world(), I))
+                        Cell.editor.toggleDecoration(Cell.world());
+            } else if (View.Lens == -2 && Cell.edit())
                 Cell.editor.pick(Cell.world(), Cell.world().find("forest_mug"));
         }
         if (View.Lens <= 0) {
@@ -441,6 +537,7 @@ void ARobotPawn::Tick(float Dt) {
                          : View.Lens == -3 ? pr::Page::Control
                                            : pr::Page::Places);
             Op.center(Input.head, Now);
+            ViewPosition = Op.head.p;
             Camera->SetRelativeLocationAndRotation(FVector::ZeroVector,
                                                    robotview::Attitude(Input.head.r));
             Camera->SetFieldOfView(88);
@@ -448,13 +545,14 @@ void ARobotPawn::Tick(float Dt) {
             Op.menu.show(pr::Page::Hidden);
             FRotator Rot = robotview::Direction(View.Target - View.Eye).Rotation();
             Op.origin = {};
+            ViewPosition = View.Eye;
             Camera->SetRelativeLocation(robotview::Cm(View.Eye));
             Camera->SetRelativeRotation(Rot);
             Camera->SetFieldOfView(FMath::RadiansToDegrees(2 * FMath::Atan(18.f / View.Lens)));
         }
     }
 #endif
-    S.bLive = S.View.Render(Op, Now);
+    S.bLive = S.View.Render(Op, Now, ViewPosition);
     if (!S.bLive) {
         UE_LOG(LogTemp, Error, TEXT("PicoRobot scene binding failed"));
 #if !UE_BUILD_SHIPPING
@@ -477,6 +575,38 @@ void ARobotPawn::Tick(float Dt) {
 #if !UE_BUILD_SHIPPING
     if (!(S.bSmoke || S.bGallery) || !Focus || !S.bStarted)
         return;
+#if WITH_EDITOR
+    // Mobile preview queues shader permutations on the first draw, after
+    // the loading barrier. Let those requests finish while frames continue.
+    // Do not block the game thread or compile unrelated engine materials.
+    if (S.bGallery && !UseHMD && !S.bShot && (!S.bLift || S.Index >= 0)) {
+        const bool bCompiling = S.View.MaterialsCompiling();
+        if (bCompiling) {
+            S.Settled = 0;
+            if (S.PendingSince < 0)
+                S.PendingSince = Now;
+            if (Now - S.PendingSince > 120) {
+                UE_LOG(LogTemp, Error, TEXT("PICO_ROBOT_MATERIALS timeout"));
+                FPlatformMisc::RequestExitWithStatus(false, 7);
+                return;
+            }
+        }
+        // Allow the render thread and temporal history to catch up. Keep
+        // the camera configured without repeating the layout edit command.
+        if (S.Settled < 12) {
+            if (S.Index >= 0)
+                S.Wait = 1;
+            if (!bCompiling)
+                ++S.Settled;
+            return;
+        }
+        if (S.PendingSince >= 0) {
+            UE_LOG(LogTemp, Display, TEXT("PICO_ROBOT_MATERIALS ready after %.2f s"),
+                   Now - S.PendingSince);
+            S.PendingSince = -1;
+        }
+    }
+#endif
     auto Frame = [&](const TCHAR* Title) {
         if (!S.bShot) {
             auto Path = FPaths::ScreenShotDir() / FString::Printf(TEXT("pico-%s.png"), Title);
@@ -490,7 +620,7 @@ void ARobotPawn::Tick(float Dt) {
                (!FScreenshotRequest::IsScreenshotRequested() || Now - S.ShotTime > 5);
     };
     if (S.Index >= 0) {
-        const int32 ReadyFrames = PLATFORM_ANDROID ? 5 : (S.Index == S.NextView(-1) ? 110 : 14);
+        const int32 ReadyFrames = PLATFORM_ANDROID ? 5 : 14;
         if (++S.Wait > ReadyFrames && Frame(Review[S.Index].Name)) {
             S.Wait = 0;
             S.bShot = false;

@@ -54,6 +54,44 @@ def test_reference_grasp(env):
     assert env.read().body("tea").pose[2] == pytest.approx(0.025, abs=0.004)
 
 
+def test_vase_neck_grip_and_release(env):
+    """Use the same finger pads on the narrow neck, with the wide base below."""
+    env.reset(
+        {
+            "tea": (-0.382, -0.095, 0.025, 0, 0, 0, 1),
+            "olive": (-0.14, -0.08, 0.128, 0, 0, 0, 1),
+        }
+    )
+    goals = list(home(env.pack))
+    start = env.read().body("olive").pose[:3]
+    first = None
+    for k in range(2220):
+        z = 0.228 + 0.006 * ramp(k / 70)
+        z += 0.075 * (ramp((k - 500) / 425) - ramp((k - 1050) / 425))
+        z += 0.070 * ramp((k - 1740) / 320)
+        closure = 0.44 * (ramp((k - 55) / 330) - ramp((k - 1475) / 190))
+        goals[0] = Target(-0.14, -0.08, z, closure)
+        env.step(tuple(goals))
+        if first is None:
+            state = env.read()
+            if k < 55:
+                assert max(state.normals[0]) < 0.01
+            if min(state.normals[0]) > 0:
+                # Two pads, 46 mm from centre and 6 mm thick on either side.
+                first = 0.080 - sum(state.joints[0][-2:])
+                assert first == pytest.approx(0.0682, abs=0.0015)
+        if k == 1020:
+            held = env.read()
+            assert first is not None
+            assert min(held.normals[0]) > 1
+            assert held.body("olive").pose[2] - start[2] > 0.055
+        if k == 1740:
+            assert max(env.read().normals[0]) < 0.01
+    end = env.read().body("olive").pose
+    assert math.dist(end[:3], start) < 0.008
+    assert abs(end[6]) > 0.999
+
+
 def test_every_mechanism(env):
     env.reset()
     goals = home(env.pack)

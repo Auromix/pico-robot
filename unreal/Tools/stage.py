@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 import re
 import shutil
 import struct
@@ -21,6 +22,30 @@ def catalog(name):
     return items
 
 
+def check_field(path, fingerprint):
+    """Mirror LightVolume::read so a stale optional file fails before cooking."""
+    header = struct.Struct("<4s24s3I6f")
+    with path.open("rb") as src:
+        data = src.read(header.size)
+    if len(data) != header.size:
+        raise ValueError(f"Truncated light grid header in {path}")
+    magic, key, nx, ny, nz, *geometry = header.unpack(data)
+    if magic != b"PRL2" or key != fingerprint.encode("ascii"):
+        raise ValueError(f"Rebuild {path} with the current scene fingerprint {fingerprint}")
+    count = nx * ny * nz
+    origin, step = geometry[:3], geometry[3:]
+    if (
+        not all(2 <= n <= 2048 for n in (nx, ny, nz))
+        or count > 250_000
+        or path.stat().st_size != header.size + count * 30
+        or not all(math.isfinite(v) for v in geometry)
+        or math.hypot(*origin) > 1000
+        or math.hypot(*step) > 200
+        or min(step) < 0.001
+    ):
+        raise ValueError(f"Invalid light grid in {path}")
+
+
 def stage(android):
     robots, worlds = catalog("catalog"), catalog("worlds")
     assets = ROOT / "assets"
@@ -37,6 +62,7 @@ def stage(android):
             raise ValueError(f"Re-export geometry for {slug}")
         sources[CONTENT / "Scenes" / (slug + ".prscene")] = base / "model.prscene"
         if (base / "field.prlight").exists():
+            check_field(base / "field.prlight", scene["fingerprint"])
             sources[CONTENT / "Scenes" / (slug + ".prlight")] = base / "field.prlight"
         for robot in robots:
             model = f"{robot}_{slug}.xml"

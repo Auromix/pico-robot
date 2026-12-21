@@ -63,7 +63,9 @@ function proxies(physics) {
     if (shape === "capsule" || shape === "cylinder") geometry.rotateX(Math.PI / 2);
     const body = new T.Mesh(geometry, surface);
     body.position.copy(convert(p.center || [0, 0, 0]));
-    body.quaternion.setFromEuler(new T.Euler(p.pitch || 0, p.roll || 0, p.yaw || 0, "ZYX")).premultiply(up);
+    body.quaternion
+      .setFromEuler(new T.Euler(p.pitch || 0, p.roll || 0, p.yaw || 0, "ZYX"))
+      .premultiply(up);
     const edge = new T.EdgesGeometry(geometry, shape === "box" ? 20 : 10);
     const lines = new T.LineSegments(edge, ink);
     lines.renderOrder = 3;
@@ -86,10 +88,131 @@ function prepareMaterials(root) {
   });
 }
 
-export function createStage(node, overlay, occlusion) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: false });
+// The exported modifiers are applied only to the in-memory inspection mesh.
+// GLB downloads remain identical to the input file, with no neighbouring
+// surfaces baked into any material.
+function assemblyLight(loaded, bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const count = view.getUint32(32, true),
+    tile = view.getUint32(36, true);
+  const values = bytes.subarray(40, 40 + 2 * count);
+  const map = bytes.subarray(40 + 2 * count);
+  if (map.length !== tile * tile) throw Error("Invalid assembly lighting");
+  const rgba = new Uint8Array(4 * map.length);
+  for (let i = 0; i < map.length; ++i) rgba[i * 4 + 1] = map[i];
+  const alpha = new T.DataTexture(rgba, tile, tile);
+  alpha.flipY = true;
+  alpha.generateMipmaps = true;
+  alpha.magFilter = T.LinearFilter;
+  alpha.minFilter = T.LinearMipmapLinearFilter;
+  alpha.needsUpdate = true;
+  let start = 0;
+  const primitives = [];
+  loaded.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const part = loaded.parser.associations.get(o);
+    const length = o.geometry.getAttribute("position").count;
+    const color = new T.Uint8BufferAttribute(new Uint8Array(length * 3), 3, true);
+    o.geometry.setAttribute("color", color);
+    for (const m of [o.material].flat()) m.vertexColors = true;
+    primitives.push({ mesh: part.meshes, id: part.primitives, color });
+  });
+  primitives.sort((a, b) => a.mesh - b.mesh || a.id - b.id);
+  for (const p of primitives) {
+    p.start = start;
+    start += p.color.count;
+  }
+  if (start !== count) throw Error("Mismatched lighting vertex count");
+  return {
+    alpha,
+    update(alone) {
+      for (const { start, color } of primitives) {
+        for (let i = 0; i < color.count; ++i) {
+          const visibility = values[2 * (start + i) + Number(alone)] / 255;
+          const v = Math.round(255 * (0.32 + 0.68 * visibility ** 1.65));
+          color.array.fill(v, i * 3, i * 3 + 3);
+        }
+        color.needsUpdate = true;
+      }
+    },
+  };
+}
+
+// Only an unmoved primary pointer can peel a piece away from the full
+// assembly. OrbitControls owns capture, including multi-finger gestures.
+function inspectParts(canvas, camera, assembly, { inspect, hint }) {
+  const ray = new T.Raycaster();
+  const ndc = new T.Vector2();
+  let press = null,
+    hover = 0;
+  function pick(x, y) {
+    const group = assembly();
+    if (!group) return "";
+    const rect = canvas.getBoundingClientRect();
+    ndc.set((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height);
+    if (Math.abs(ndc.x) > 1 || Math.abs(ndc.y) > 1) return "";
+    camera.updateMatrixWorld();
+    ray.setFromCamera(ndc, camera);
+    // A part can have a child mesh for every glTF material primitive.
+    let node = ray.intersectObject(group, true)[0]?.object;
+    while (node && node.parent !== group) node = node.parent;
+    return node?.name || "";
+  }
+  function clear() {
+    cancelAnimationFrame(hover);
+    hover = 0;
+    press = null;
+    canvas.classList.remove("pick");
+    hint("");
+  }
+  function moved(e) {
+    return (
+      e.pointerId !== press.id ||
+      Math.hypot(e.clientX - press.x, e.clientY - press.y) > press.tolerance
+    );
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    clear();
+    if (!assembly() || !e.isPrimary || e.button !== 0) return;
+    press = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      tolerance: e.pointerType === "touch" ? 9 : 4,
+    };
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (press && moved(e)) clear();
+    if (e.buttons || !assembly() || e.pointerType === "touch") return;
+    cancelAnimationFrame(hover);
+    hover = requestAnimationFrame(() => {
+      const key = pick(e.clientX, e.clientY);
+      canvas.classList.toggle("pick", !!key);
+      hint(key, e.clientX, e.clientY);
+    });
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    const key =
+      press && !moved(e) && e.isPrimary && !e.buttons && e.button === 0
+        ? pick(e.clientX, e.clientY)
+        : "";
+    clear();
+    if (key) inspect(key);
+  });
+  for (const type of ["pointerleave", "pointercancel", "lostpointercapture", "wheel"]) {
+    canvas.addEventListener(type, clear);
+  }
+  window.addEventListener("blur", clear);
+  return clear;
+}
+
+export function createStage(node, overlay, occlusion, parts) {
+  const renderer = new T.WebGLRenderer({
+    alpha: true,
+    antialias: true,
+    preserveDrawingBuffer: false,
+  });
   renderer.setClearColor(0, 0);
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
@@ -152,6 +275,31 @@ export function createStage(node, overlay, occlusion) {
   footprint.rotation.x = -Math.PI / 2;
   footprint.renderOrder = 1;
   scene.add(footprint);
+  const baseShadow = new T.Mesh(footprint.geometry, footprint.material.clone());
+  baseShadow.rotation.copy(footprint.rotation);
+  baseShadow.renderOrder = 1;
+  baseShadow.visible = false;
+  baseShadow.material.opacity = 0.42;
+  scene.add(baseShadow);
+  let lighting = null;
+  let azimuth = null;
+  // A low key brings out tangent-space relief. Leave the mesh, finish,
+  // tone curve and exposure untouched when rotating the inspection light.
+  function relight(degrees = azimuth) {
+    azimuth = degrees;
+    const raking = degrees != null && layer === "model";
+    if (raking) {
+      const angle = radians(degrees);
+      main.position.set(7.5 * Math.sin(angle), 2.7, 7.5 * Math.cos(angle));
+    } else {
+      main.position.set(-3.8, 6.2, 4.4);
+    }
+    main.intensity = raking ? 3.65 : 2.25;
+    edge.intensity = raking ? 0.58 : 1.6;
+    scene.environmentIntensity = (lighting ? 0.53 : 0.83) * (raking ? 0.67 : 1);
+    fill.intensity = (lighting ? 0.25 : 0.48) * (raking ? 0.72 : 1);
+    invalidate();
+  }
   if (occlusion) {
     const url = URL.createObjectURL(new Blob([occlusion], { type: "image/png" }));
     const finish = () => {
@@ -164,7 +312,8 @@ export function createStage(node, overlay, occlusion) {
   }
   const manager = new T.LoadingManager();
   manager.setURLModifier((url) => {
-    if (!/^(?:data|blob):/.test(url)) throw Error("The offline viewer accepts only embedded resources");
+    if (!/^(?:data|blob):/.test(url))
+      throw Error("The offline viewer accepts only embedded resources");
     return url;
   });
   const loader = new GLTFLoader(manager);
@@ -175,6 +324,7 @@ export function createStage(node, overlay, occlusion) {
   root.add(joint);
   joint.add(body);
   let model = null,
+    focus = null,
     hulls = null,
     record = null,
     diameter = 1,
@@ -187,32 +337,45 @@ export function createStage(node, overlay, occlusion) {
     pose = 0;
   let sweep = null;
   const isMeasure = () => layer === "measure";
+  let assemblyView = null;
+  const clearPick = inspectParts(
+    canvas,
+    camera,
+    () =>
+      model && model === focus && record.furniture?.parts.length > 1 && layer !== "photo"
+        ? model.children[0]
+        : null,
+    parts,
+  );
   const center = new T.Vector3();
   const size = new T.Vector3();
 
+  function visibleBounds() {
+    if (!record.decoration) return new T.Box3().setFromObject(focus, true);
+    // Box3.setFromObject also measures hidden children. A removed branch
+    // must not shift the orbit centre, reported size or camera fit.
+    const box = new T.Box3();
+    const p = new T.Vector3();
+    focus.updateWorldMatrix(true, true);
+    focus.traverseVisible((o) => {
+      const points = o.geometry?.attributes.position;
+      if (!points) return;
+      for (let i = 0; i < points.count; i++)
+        box.expandByPoint(p.fromBufferAttribute(points, i).applyMatrix4(o.matrixWorld));
+    });
+    return box;
+  }
   function setCamera() {
     if (!model) return;
-    const key = record.key.split("/")[1];
-    const elevation =
-      {
-        remote: 52,
-        book: 49,
-        folio: 51,
-        plant: 12,
-        vessel: 15,
-        bowl: 31,
-        clock: 14,
-        stool: 16,
-        fridge: 13,
-        teapot: 23,
-        drawer: 30,
-      }[key] ?? 21;
-    const heading = radians(
-      { train: 26, clock: -23, bottle: 16, teapot: 17, remote: 24, can: 8, fridge: -34, wash: 20 }[key] ??
-        26,
+    // Use the portrait's front and elevation. A leather sling, for
+    // example, should first open on the side showing its metal rivets.
+    const isolated = focus !== model && record.components?.[focus.name];
+    const [heading, b] = ((isolated && isolated.view) || record.view || [26, 21]).map(radians);
+    const direction = vec(
+      Math.sin(heading) * Math.cos(b),
+      Math.sin(b),
+      Math.cos(heading) * Math.cos(b),
     );
-    const b = radians(elevation);
-    const direction = vec(Math.sin(heading) * Math.cos(b), Math.sin(b), Math.cos(heading) * Math.cos(b));
     const rot = new T.Quaternion()
       .setFromRotationMatrix(new T.Matrix4().lookAt(direction, vec(0, 0, 0), vec(0, 1, 0)))
       .invert();
@@ -222,20 +385,23 @@ export function createStage(node, overlay, occlusion) {
     const scale = Math.tan(radians(camera.fov) / 2);
     let distance = 1;
     const p = vec(0, 0, 0);
-    const bounds = sweep ? new T.Box3().setFromPoints(sweep) : new T.Box3().setFromObject(model, true);
+    const bounds = sweep ? new T.Box3().setFromPoints(sweep) : visibleBounds();
     bounds.getCenter(center);
     function fitVertex(point) {
       point.sub(center).applyQuaternion(rot);
       distance = Math.max(
         distance,
         point.z +
-          Math.max(Math.abs(point.x) / camera.aspect / fit, Math.abs(point.y) / Math.max(0.36, maxH)) /
+          Math.max(
+            Math.abs(point.x) / camera.aspect / fit,
+            Math.abs(point.y) / Math.max(0.36, maxH),
+          ) /
             scale,
       );
     }
     if (sweep) for (const point of sweep) fitVertex(p.copy(point));
     else
-      model.traverse((o) => {
+      focus.traverseVisible((o) => {
         if (!o.geometry?.attributes?.position) return;
         const positions = o.geometry.attributes.position;
         for (let i = 0; i < positions.count; i++) {
@@ -254,7 +420,12 @@ export function createStage(node, overlay, occlusion) {
     const w = node.clientWidth,
       h = node.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
+    assemblyView = null;
+    clearPick();
+    // Narrow stitched edges can fall between pixels on standard-DPI panels.
+    // Supersample small viewports, with a pixel budget for larger displays.
+    const scale = Math.min(2, Math.max(1, Math.sqrt(3000000 / (w * h))));
+    renderer.setDrawingBufferSize(w, h, scale);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     setCamera();
@@ -310,7 +481,8 @@ export function createStage(node, overlay, occlusion) {
         midY = (y1 + y2) / 2;
       const left = Math.min(w - width - 6, Math.max(6, midX - width / 2 + (i === 1 ? -23 : 0)));
       let dy = Math.max(87, Math.min(h - 66, midY + (i === 1 ? -3 : 17)));
-      if (labels.some(([xx, yy]) => Math.abs(xx - left) < width && Math.abs(yy - dy) < 26)) dy -= 28;
+      if (labels.some(([xx, yy]) => Math.abs(xx - left) < width && Math.abs(yy - dy) < 26))
+        dy -= 28;
       labels.push([left, dy, width, caption]);
     });
     for (const [x, y, width, value] of labels) {
@@ -322,6 +494,7 @@ export function createStage(node, overlay, occlusion) {
     frame = 0;
     if (!model || layer === "photo") return;
     floor.visible = camera.position.y > floor.position.y + 0.003;
+    baseShadow.visible = floor.visible && !!lighting && focus === model;
     footprint.visible = floor.visible && record.stamp >= 0 && !!footprint.material.alphaMap;
     renderer.render(scene, camera);
     measure();
@@ -330,8 +503,13 @@ export function createStage(node, overlay, occlusion) {
     if (!frame) frame = requestAnimationFrame(draw);
   }
   function mode(next) {
+    if (layer !== next) {
+      clearPick();
+      assemblyView = null;
+    }
     const changed = isMeasure() !== (next === "measure");
     layer = next;
+    relight();
     overlay.toggleAttribute("hidden", !isMeasure());
     node.hidden = layer === "photo";
     if (!model) return;
@@ -353,7 +531,7 @@ export function createStage(node, overlay, occlusion) {
   function setPose(value) {
     joint.position.copy(anchor);
     joint.quaternion.identity();
-    const p = record.physics;
+    const p = record.physics || record.furniture;
     if (p.axis) {
       const axis = convert(p.axis).normalize();
       if (p.motion === "slide") joint.position.addScaledVector(axis, value);
@@ -364,7 +542,7 @@ export function createStage(node, overlay, occlusion) {
   // Frame the full motion once, keeping the camera fixed as the slider moves.
   // Otherwise translating a drawer and recentering the camera cancel out.
   function sweptCorners() {
-    const { limits, axis, motion } = record.physics;
+    const { limits, axis, motion } = record.physics || record.furniture;
     if (!limits || !axis) return null;
     const n = motion === "slide" ? 1 : 32;
     const result = [];
@@ -384,12 +562,20 @@ export function createStage(node, overlay, occlusion) {
     setPose(value);
     invalidate();
   }
-  async function open(item, raw) {
+  async function open(item, raw, light) {
+    clearPick();
+    assemblyView = null;
     const id = ++serial;
+    if (lighting) {
+      lighting.alpha.dispose();
+      baseShadow.material.alphaMap = null;
+      baseShadow.visible = false;
+      lighting = null;
+    }
     if (model) {
       dispose(model);
       dispose(hulls);
-      model = hulls = null;
+      focus = model = hulls = null;
     }
     renderer.clear();
     overlay.replaceChildren();
@@ -401,7 +587,49 @@ export function createStage(node, overlay, occlusion) {
     record = item;
     model = loaded.scene;
     prepareMaterials(model);
-    extent = new T.Box3().setFromObject(model, true);
+    if (item.decoration) {
+      model.traverse((node) => {
+        if (!node.isMesh) return;
+        const index = loaded.parser.associations.get(node)?.primitives;
+        const optional = item.decoration.optional[index];
+        if (optional === undefined) throw Error("Missing surface binding");
+        node.userData.optional = optional;
+      });
+    }
+    // Light fabric facing a room full of bright cards needs detail
+    // in the highlights, especially on the pale cushions.
+    renderer.toneMappingExposure = light ? 0.68 : 1.04;
+    if (light) {
+      lighting = assemblyLight(loaded, light);
+      baseShadow.material.alphaMap = lighting.alpha;
+      baseShadow.material.needsUpdate = true;
+    }
+    anchor = convert(record.physics?.pivot || [0, 0, 0]);
+    body.position.copy(anchor).negate();
+    hulls = record.furniture ? new T.Group() : proxies(record.physics);
+    body.add(hulls);
+    return isolate();
+  }
+  function isolate(part = "", detached = false) {
+    const item = record;
+    clearPick();
+    if (part && focus === model) {
+      assemblyView = { eye: camera.position.clone(), aim: orbit.target.clone() };
+    }
+    model.removeFromParent();
+    focus = part ? model.getObjectByName(part) : model;
+    if (!focus) throw Error("Missing assembly node");
+    if (record.furniture) {
+      const assembly = model.children[0];
+      for (const node of assembly.children) node.visible = !part || node === focus;
+    }
+    model.updateMatrixWorld(true);
+    if (item.decoration) {
+      model.traverse((o) => {
+        if (o.isMesh) o.visible = !detached || !o.userData.optional;
+      });
+    }
+    extent = visibleBounds();
     extent.getSize(size);
     base = extent.getCenter(new T.Vector3());
     diameter = Math.max(size.x, size.y, size.z);
@@ -409,22 +637,33 @@ export function createStage(node, overlay, occlusion) {
     const factor = 2 / diameter;
     root.scale.setScalar(factor);
     root.position.copy(base).multiplyScalar(-factor);
-    anchor = convert(record.physics.pivot || [0, 0, 0]);
-    body.position.copy(anchor).negate();
-    hulls = proxies(record.physics);
-    body.add(model, hulls);
+    body.add(model);
     floor.position.y = -size.y / diameter - 0.0007;
+    if (lighting) {
+      lighting.update(!!part);
+      baseShadow.scale.set(factor * 2.11 * size.x, factor * 2.11 * size.z, 1);
+      baseShadow.position.set(0, floor.position.y + 0.0001, 0);
+    }
     if (footprint.material.alphaMap && item.stamp >= 0) {
       const [x, y] = item.physics.size;
       footprint.scale.set(factor * 2.11 * x, factor * 2.11 * y, 1);
       footprint.position.copy(root.position);
       footprint.position.y = floor.position.y + 0.0001;
-      footprint.material.alphaMap.offset.set((item.stamp % 8) / 8, (7 - Math.floor(item.stamp / 8)) / 8);
+      footprint.material.alphaMap.offset.set(
+        (item.stamp % 8) / 8,
+        (7 - Math.floor(item.stamp / 8)) / 8,
+      );
     }
     sweep = sweptCorners();
     transform(0);
     mode(layer);
     setCamera();
+    if (!part && assemblyView) {
+      camera.position.copy(assemblyView.eye);
+      orbit.target.copy(assemblyView.aim);
+      orbit.update();
+      assemblyView = null;
+    }
     return [size.x, size.z, size.y];
   }
   function zoom(factor) {
@@ -438,7 +677,17 @@ export function createStage(node, overlay, occlusion) {
   resize();
   return {
     open,
+    isolate,
+    triangles: () => {
+      let count = 0;
+      focus.traverseVisible((o) => {
+        if (o.isMesh)
+          count += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
+      });
+      return count;
+    },
     mode,
+    relight,
     zoom,
     fit: setCamera,
     move: (value) => {

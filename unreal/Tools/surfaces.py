@@ -1,6 +1,9 @@
 """Generate UE assets in a clean clone. Only source images and shader code live in Git."""
 
+import json
 from pathlib import Path
+
+from material_inputs import plan
 
 import unreal as u
 
@@ -17,16 +20,16 @@ def save(a):
 
 def textures():
     to_import = []
-    sources = {}
-    for file in sorted((root / "scenes").glob("*/*/*")):
-        if file.parent.name not in ("pbr", "textures") or file.suffix not in (".jpg", ".png"):
-            continue
-        folder = "/Game/EnvironmentTextures/" + file.parent.parent.name
+    catalog = json.loads((root / "host/pico_robot/worlds.json").read_text())
+    sources, defaults = plan(root / "scenes", catalog)
+    for dest, spec in sources.items():
+        file = spec.path
+        folder = dest.rsplit("/", 1)[0]
         editor.make_directory(folder)
-        dest = folder + "/" + file.stem
-        sources[dest] = file
         package = root / "unreal/Content" / (dest[6:] + ".uasset")
-        if package.exists() and package.stat().st_mtime > file.stat().st_mtime:
+        rules = file.parent.parent / "materials.json"
+        modified = max(file.stat().st_mtime, rules.stat().st_mtime if rules.exists() else 0)
+        if package.exists() and package.stat().st_mtime > modified:
             continue
         t = u.AssetImportTask()
         for k, v in {
@@ -42,50 +45,37 @@ def textures():
     if to_import:
         tools.import_asset_tasks(to_import)
     resources = {}
-    # Use the first installed complete material set for graph defaults only.
-    # Each room then binds textures from its own directory at runtime.
-    fallback = next((p.parent.parent.name for p in sources.values() if p.stem == "interior"), None)
-    for path, src in sources.items():
+    for path, spec in sources.items():
         t = editor.load_asset(path)
         if not t:
             raise RuntimeError("Texture missing " + path)
-        normal = src.stem.endswith("_normal")
-        rough = src.stem.endswith("_rough") or src.stem == "supports"
-        flags = {"srgb": not (rough or normal), "never_stream": True}
-        # Preserve the entire fabric repeat. A non-power-of-two source can
-        # otherwise ship with only mip 0 and shimmer on the far side of a room.
-        if src.stem.removesuffix("_normal").removesuffix("_rough") in (
-            "poly_wool_herringbone",
-            "rough_linen",
-            "wool_boucle",
-        ):
+        flags = {"srgb": not (spec.mask or spec.normal), "never_stream": True}
+        # A non-power-of-two source can otherwise ship with only mip 0.
+        if spec.resize:
             flags.update(
                 power_of_two_mode=u.TexturePowerOfTwoSetting.RESIZE_TO_SPECIFIC_RESOLUTION,
-                resize_during_build_x=1024,
-                resize_during_build_y=1024,
+                resize_during_build_x=spec.resize[0],
+                resize_during_build_y=spec.resize[1],
                 mip_gen_settings=u.TextureMipGenSettings.TMGS_SIMPLE_AVERAGE,
             )
-        if normal:
+        if spec.normal:
             flags.update(
                 compression_settings=u.TextureCompressionSettings.TC_NORMALMAP,
                 flip_green_channel=True,
             )
-        elif rough:
+        elif spec.mask:
             flags.update(compression_settings=u.TextureCompressionSettings.TC_MASKS)
         else:
             flags.update(compression_settings=u.TextureCompressionSettings.TC_DEFAULT)
-        if src.stem in ("irradiance", "print", "art", "bindery", "dressing", "supports"):
-            flags.update(address_x=u.TextureAddress.TA_CLAMP, address_y=u.TextureAddress.TA_CLAMP)
-        if src.stem == "interior":
-            flags.update(address_y=u.TextureAddress.TA_CLAMP)
+        flags["address_x"] = u.TextureAddress.TA_CLAMP if spec.clamp_x else u.TextureAddress.TA_WRAP
+        flags["address_y"] = u.TextureAddress.TA_CLAMP if spec.clamp_y else u.TextureAddress.TA_WRAP
         for k, v in flags.items():
             if t.get_editor_property(k) != v:
                 t.set_editor_property(k, v)
         if not editor.save_loaded_asset(t, True) and not editor.does_asset_exist(path):
             raise RuntimeError(path)
-        if src.parent.parent.name == fallback or src.stem not in resources:
-            resources[src.stem] = t
-    return resources
+        resources[path] = t
+    return {key: resources[path] for key, path in defaults.items()}
 
 
 def surface(assets, asset, name, mode):
@@ -130,6 +120,23 @@ def surface(assets, asset, name, mode):
             sampler_type=getattr(u.MaterialSamplerType, "SAMPLERTYPE_" + kind),
         )
 
+    def coordinates(index, y, profile=None):
+        # Both pairs are present in the standard procedural vertex layout.
+        # Interpolate only after recovering the original coordinates. Doing
+        # this per vertex preserves implicit texture gradients and mip choice.
+        high = node("TextureCoordinate", -2250, y, coordinate_index=index)
+        low = node("TextureCoordinate", -2250, y + 160, coordinate_index=index + 2)
+        scale = node("Multiply", -2010, y + 160, const_b=1.0 / 1024)
+        connect(low, "", scale, "A")
+        if profile is not None:
+            connect(profile, "A", scale, "B")
+        full = node("Add", -1770, y)
+        connect(high, "", full, "A")
+        connect(scale, "", full, "B")
+        result = node("VertexInterpolator", -1510, y)
+        connect(full, "", result, "")
+        return result
+
     def shader(text, prop, channels=3):
         args = []
         for k in inputs:
@@ -154,8 +161,13 @@ def surface(assets, asset, name, mode):
     if mode == "shadow":
         output(node("Constant", -360, -740, r=0.0), "EMISSIVE_COLOR")
         add("Tex", "TextureCoordinate")
-        footprint = sample("Footprints", "wood_floor_rough", "R", "MASKS")
-        connect(node("TextureCoordinate", -1300, -820, coordinate_index=1), "", footprint, "UVs")
+        add("Gradient", "TextureCoordinate", coordinate_index=2)
+        if "supports" in assets:
+            footprint = sample("Footprints", "supports", "RGB", "MASKS")
+            coord = node("TextureCoordinate", -1300, -820, coordinate_index=1)
+            connect(coord, "", footprint, "UVs")
+        else:
+            add("Footprints", "Constant3Vector")
         shader(
             """
             float2 p=abs(2*Tex.xy-1);
@@ -166,14 +178,15 @@ def surface(assets, asset, name, mode):
             float core=1-smoothstep(inner,penumbra,d);
             float broad=saturate(1.0-dot(p,p));
             float analytic=.73*core+.27*broad*broad;
-            float contact=saturate(Footprints*1.07);
+            float directional=dot(Footprints.rb-Footprints.gg,Gradient.xy);
+            float contact=saturate((Footprints.g + directional)*1.17);
             return AlphaValue*lerp(analytic,contact,Tint.b);
         """,
             "OPACITY",
             1,
         )
     elif mode == "emitter":
-        sample("Diffuse", "sky")
+        sample("Diffuse", "colour")
         add("Power", "ScalarParameter", parameter_name="Power", default_value=3.9)
         shader(
             "float3 y=Diffuse.rgb*Power*pow(max(Tint.rgb,0.0),2.2);return saturate(y/(1.0+y)*1.15);",
@@ -184,20 +197,27 @@ def surface(assets, asset, name, mode):
             add("Coating", "TextureCoordinate")
             add("GlowLevel", "TextureCoordinate", coordinate_index=1)
         else:
-            sample("Diffuse", "wood_floor")
+            parameter("SurfaceProfile", (0.0, 0.0, 0.0, 0.0))
+            grain = coordinates(0, -600, inputs["SurfaceProfile"][0])
+            diffuse = sample("Diffuse", "colour")
+            connect(grain, "", diffuse, "UVs")
             parameter("ScaleRGB", (1.0, 1.0, 1.0, 1.0))
             add("Bias", "ScalarParameter", parameter_name="Bias", default_value=0.0)
             add("Features", "TextureCoordinate", coordinate_index=2)
-            normal = sample("Detail", "wood_floor_normal", "RGB", "NORMAL")
-            transform = node("Transform", -640, 90)
-            connect(normal, "RGB", transform, "")
-            inputs["Detail"] = (transform, "")
-            sample("Microsurface", "wood_floor_rough", "R", "MASKS")
+            if "normal" in assets:
+                normal = sample("Detail", "normal", "RGB", "NORMAL")
+                connect(grain, "", normal, "UVs")
+                transform = node("Transform", -640, 90)
+                connect(normal, "RGB", transform, "")
+                inputs["Detail"] = (transform, "")
+                rough = sample("Microsurface", "rough", "R", "MASKS")
+                connect(grain, "", rough, "UVs")
+            else:
+                add("Detail", "Constant3Vector")
+                add("Microsurface", "Constant", r=0.5)
         if mode == "architecture":
             irradiance = sample("Transport", "irradiance")
-            connect(
-                node("TextureCoordinate", -1300, -880, coordinate_index=1), "", irradiance, "UVs"
-            )
+            connect(coordinates(1, -1070), "", irradiance, "UVs")
         if mode in ("robot", "item"):
             for i, key in enumerate(("Ambient", "AlongX", "AlongY", "AlongZ", "SunVector")):
                 add(
@@ -210,6 +230,16 @@ def surface(assets, asset, name, mode):
                 )
         if mode == "item":
             add("Cavity", "TextureCoordinate", coordinate_index=1)
+            add("BodyXY", "TextureCoordinate", coordinate_index=3)
+            plane = add(
+                "Plane",
+                "VectorParameter",
+                parameter_name="Plane",
+                default_value=u.LinearColor(0.0, 0.0, 0.0, 1.0),
+                use_custom_primitive_data=True,
+                primitive_data_index=20,
+            )
+            inputs["HeightOffset"] = (plane, "A")
         add("VWorld", "CameraVectorWS")
         add("NWorld", "PixelNormalWS")
         add(

@@ -44,6 +44,7 @@ struct Environment {
             return false;
         Environment next;
         std::array<bool, maxObjects> present{};
+        std::array<unsigned, maxObjects> decoration{};
         for (uint32_t b = 0; b < count; b++) {
             if (end - cur < 68)
                 return false;
@@ -55,8 +56,6 @@ struct Environment {
             if (part.item < -1 || part.item >= w.count || part.zone > 1024 || part.kind > 2 ||
                 (part.kind != 2 && (part.item >= 0) != (part.kind == 1)) || !nv || nv > 1500000)
                 return false;
-            if (part.item >= 0)
-                present[part.item] = true;
             for (int i = 0; i < 32 && cur[i]; ++i) {
                 auto c = cur[i];
                 if (!(('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9') ||
@@ -66,6 +65,13 @@ struct Environment {
             }
             if (part.texture.empty() || part.texture.size() == 32)
                 return false;
+            if (part.item >= 0) {
+                auto flag = w.items[part.item].decoration.match(part.texture);
+                if (flag)
+                    decoration[part.item] |= flag;
+                else
+                    present[part.item] = true;
+            }
             cur += 32;
             std::memcpy(part.gain.data(), cur, 16);
             cur += 16;
@@ -105,7 +111,7 @@ struct Environment {
         if (cur != end)
             return false;
         for (int i = 0; i < w.count; ++i)
-            if (!present[i])
+            if (!present[i] || decoration[i] != w.items[i].decoration.mask())
                 return false;
         *this = std::move(next);
         return true;

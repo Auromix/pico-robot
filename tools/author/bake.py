@@ -74,6 +74,11 @@ for part in meta["sections"]:
         continue
     name = part["group"] + " · " + part["material"]
     obj = by_name[name]
+    if part.get("light_from"):
+        # A sewn edge shares the light of its support. Avoid duplicate writes
+        # and permanently baking a dark line underneath sub-texel stitching.
+        obj.hide_render = True
+        continue
     mesh = obj.data
     positions = np.empty((len(mesh.vertices), 3), dtype=np.float32)
     loops = np.empty(len(mesh.loops), dtype=np.int32)

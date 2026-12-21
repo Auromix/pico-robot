@@ -1,3 +1,4 @@
+#include "trim.hpp"
 #include <chrono>
 #include <fstream>
 #include <iostream>
@@ -10,6 +11,54 @@
             return 1;                                                                              \
         }                                                                                          \
     } while (false)
+
+static int graspNeck(pr::Standalone& sim, const pr::Robot& r, const pr::World& world) {
+    auto layout = pr::initial(world);
+    int tea = world.find("tea");
+    // A second grasp uses the narrow band of the clay vase. The tea and
+    // vase placements must pass the same layout checks as a hand edit.
+    const int vase = world.find("olive");
+    REQUIRE(vase >= 0 && tea >= 0);
+    const int island = layout[tea].area;
+    layout[tea] = pr::place(world, tea, island, -.382f, -.095f, 0);
+    layout[vase] = pr::place(world, vase, island, -.14f, -.08f, 0);
+    REQUIRE(world.items[vase].decoration.exists());
+    layout[vase].detached = true;
+    REQUIRE(pr::fits(world, layout, tea, layout[tea]));
+    REQUIRE(pr::fits(world, layout, vase, layout[vase]));
+    REQUIRE(sim.reset(r, world, layout));
+    const auto origin = layout[vase].pose.p;
+    auto command = pr::home(r);
+    auto& t = command.arms[0];
+    float firstGap = 0, lift = 0;
+    for (int k = 0; k < 2220; ++k) {
+        // Same trajectory as test_vase_neck_grip_and_release on Newton.
+        float z = .228f + .006f * pr::smooth(k / 70.f);
+        z += .075f * (pr::smooth((k - 500) / 425.f) - pr::smooth((k - 1050) / 425.f));
+        z += .070f * pr::smooth((k - 1740) / 320.f);
+        t.p = {origin.x, origin.y, z};
+        t.close = .44f * (pr::smooth((k - 55) / 330.f) - pr::smooth((k - 1475) / 190.f));
+        REQUIRE(sim.advance(command));
+        const auto& arm = sim.state().arms[0];
+        const float force = std::min(arm.normal[0], arm.normal[1]);
+        if (k < 55 || k == 1740)
+            REQUIRE(std::max(arm.normal[0], arm.normal[1]) < .01f);
+        if (firstGap == 0 && force > 0) {
+            firstGap = arm.gap();
+            REQUIRE(std::abs(firstGap - .0682f) < .0015f);
+        }
+        if (k == 1020) {
+            lift = sim.state().objects[vase].pose.p.z - origin.z;
+            REQUIRE(firstGap > 0 && force > 1.f && lift > .055f);
+        }
+    }
+    auto end = sim.state().objects[vase].pose;
+    float drift = (end.p - origin).norm();
+    std::cout << "  neck_gap_mm=" << firstGap * 1000 << " neck_lift_mm=" << lift * 1000
+              << " return_mm=" << drift * 1000 << std::endl;
+    REQUIRE(drift < .008f && std::abs(end.r.w) > .999f);
+    return 0;
+}
 
 int main(int argc, char** argv) {
     if (argc < 2)
@@ -73,6 +122,7 @@ int main(int argc, char** argv) {
         REQUIRE(sim.reset(r, world, layout));
         auto& t = command.arms[0];
         int tea = world.find("tea");
+        REQUIRE(tea >= 0);
         for (int i = 0; i < 1950; ++i) {
             t.p.z = .228f - .200f * pr::smooth(i / 760.f) + .143f * pr::smooth((i - 1210) / 610.f);
             t.close = pr::smooth((i - 775) / 335.f);
@@ -96,6 +146,17 @@ int main(int argc, char** argv) {
         REQUIRE(std::abs(sim.state().arms[0].q[0] - t.joints[0]) < .01f);
         REQUIRE(sim.reset(r, world, layout));
         REQUIRE(sim.state().step == 0);
+        REQUIRE(graspNeck(sim, r, world) == 0);
+        pr::Workcell cell;
+        cell.model = int(&r - &pr::robots[0]);
+        REQUIRE(cell.begin(sim, 0));
+        REQUIRE(cell.chooseArm(r.arms - 1));
+        REQUIRE(test::exerciseTrim(cell, [&](unsigned n) {
+            auto until = cell.state.step + n;
+            for (unsigned i = 0; i < n && !cell.paused && cell.state.step < until; ++i)
+                cell.update(cell.clock + .01, .01f);
+            return cell.state.step >= until;
+        }));
     }
     return 0;
 }

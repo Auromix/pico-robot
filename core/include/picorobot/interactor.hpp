@@ -1,19 +1,11 @@
 #pragma once
 #include "dashboard.hpp"
+#include "hand.hpp"
 
 namespace pr {
-struct Wand {
-    Pose aim{}, palm{};
-    Vec grip{}, hand{};
-    std::array<Vec, 26> skeleton{};
-    uint32_t visible = 0;
-    bool aimValid = false, gripValid = false, fingers = false, pinch = false, palmValid = false,
-         palmUp = false;
-    float squeeze = 0, trigger = 0;
-};
 struct Observation {
     Pose head{};
-    bool valid = false, tracked = false;
+    bool valid = false, tracked = false, floorRelative = false;
     Wand device[2]{};
     BodyInput body{};
 };
@@ -53,7 +45,7 @@ struct Interactor {
     Menu menu;
     Pose origin{}, head{}, mount{};
     Panel panel{};
-    bool centered = false, laser = false;
+    bool centered = false, laser = false, floorRelative = false;
     Ray ray{};
     Vec cursor{};
     Event hover{};
@@ -70,15 +62,19 @@ struct Interactor {
     float startValue = 0, distance = 0;
     int object = -1;
     double inhibit = 0;
-    bool captureHand = false;
+    bool captureHand = false, linkNotice = false;
     void anchorMenu() {
         mount = {head.p, Quat::axis(up, heading(head.r))};
         positionPanel();
     }
     void positionPanel() {
-        bool small = menu.small();
-        float width = small ? .556f : .62f;
-        Vec relative = small ? Vec{-.277f, .77f, -.312f} : Vec{-.202f, .77f, -.118f};
+        // Keep the work surface clear of the dock. Anchor once in the room,
+        // so turning to inspect an object does not move the controls with it.
+        const bool small = menu.small();
+        const float width = small ? .562f : .622f;
+        const float side = menu.dockRight ? 1.f : -1.f;
+        const Vec relative =
+            small ? Vec{side * .395f, .925f, -.064f} : Vec{side * .395f, .963f, -.139f};
         float a = std::atan2(-relative.x, relative.y);
         float b = std::atan2(relative.z, std::hypot(relative.x, relative.y));
         panel = {mount * Pose{relative, Quat::axis(up, a) * Quat::axis(right, b)}, width,
@@ -113,6 +109,8 @@ struct Interactor {
         auto& a = cell.world().areas[cell.area];
         origin.r = Quat::axis(up, heading(trackingHead.r) - a.yaw);
         origin.p = trackingHead.p - origin.r.rotate(a.eye);
+        if (floorRelative)
+            origin.p.z = -cell.world().floorZ;
         head = origin.inverse() * trackingHead;
         centered = true;
         resetHands();
@@ -128,23 +126,62 @@ struct Interactor {
     }
     bool validFloor(Vec eye, Vec destination) const {
         const auto& w = cell.world();
-        Vec foot = destination + up * .01f;
-        float floor = Ray{foot, -up}.obstruction(w, .4f);
-        if (floor > .03f)
+        if (!eye.valid() || !destination.valid() || std::abs(destination.z - w.floorZ) > .055f)
             return false;
+        // Resolve the actual support first. Rugs and shallow thresholds may
+        // differ from the main floor by a few centimetres.
+        Ray down{{destination.x, destination.y, w.floorZ + .065f}, -up};
+        float depth = down.obstruction(w, .14f);
+        if (depth < .01f || depth > .12f)
+            return false;
+        Vec ground = down.at(depth);
+        constexpr float radius = .185f;
+        Ray centre{ground + up * (radius + .04f), up};
+        float top = std::max(1.48f, eye.z - ground.z + .10f);
+        auto intersects = [&](Pose pose, Vec size) {
+            float first = centre.box(pose, size, radius);
+            return first >= 0 && first <= top - 2 * radius - .04f;
+        };
         for (int i = 0; i < w.obstacleCount; ++i) {
-            auto& b = w.obstacles[i];
-            if (overlaps(foot + up * .76f, {.39f, .39f, 1.5f}, b.pose.p, b.size))
+            const auto& b = w.obstacles[i];
+            if (intersects(b.pose, b.size))
                 return false;
         }
         for (int i = 0; i < w.count; ++i)
-            if (overlaps(foot + up * .76f, {.36f, .36f, 1.5f}, cell.itemPose(i).p, w.items[i].size))
+            if (intersects(cell.itemPose(i), w.items[i].size))
                 return false;
-        if ((Vec{destination.x, destination.y, 0} - Vec{0, .46f, 0}).norm() < .57f)
+        const auto& assembly = *cell.robot().rig;
+        for (int i = 0; i < assembly.mountCount; ++i)
+            if (intersects(Pose{assembly.mounts[i].center}, assembly.mounts[i].size))
+                return false;
+        auto base = assembly.nodes[0].origin.p;
+        if (std::hypot(destination.x - base.x, destination.y - base.y) < .57f)
             return false;
-        Vec target = destination + up * (eye.z - destination.z);
-        Vec delta = target - eye;
-        return Ray{eye, delta.normalized()}.obstruction(w, delta.norm()) >= delta.norm() - .04f;
+        Vec delta{destination.x - eye.x, destination.y - eye.y, 0};
+        float length = delta.norm();
+        return length < .0001f || Ray{eye, delta / length}.obstruction(w, length) >= length - .04f;
+    }
+    // Keyboard preview only. HMD locomotion uses the user's tracked movement
+    // and explicit destinations. Both paths check the same room colliders.
+    bool movePreview(Vec input, float elapsed) {
+        if (!centered || floorRelative || drag != Drag::None || !input.valid() ||
+            !std::isfinite(elapsed) || elapsed <= 0 || input.norm() < .0001f)
+            return false;
+        Vec motion =
+            Quat::axis(up, heading(head.r)).rotate(limit(input, 1.f)) * std::min(.05f, elapsed);
+        Vec next = head.p + motion;
+        float floor = cell.world().floorZ;
+        next.z = bounded(next.z, floor + .54f, floor + 2.06f);
+        if (!validFloor(head.p, {next.x, next.y, floor}))
+            return false;
+        const auto delta = next - head.p;
+        if (delta.norm() < .0001f || Ray{head.p, delta.normalized()}.obstruction(
+                                         cell.world(), delta.norm() + .05f) < delta.norm() + .04f)
+            return false;
+        origin.p += origin.r.rotate(-delta);
+        head.p = next;
+        anchorMenu();
+        return true;
     }
     bool teleport() {
         float d = ray.obstruction(cell.world());
@@ -226,6 +263,13 @@ struct Interactor {
             center(origin * head, now);
             setPage(Page::Dock);
             break;
+        case Action::DockSide:
+            if (e.editing || menu.page != Page::Help)
+                return false;
+            menu.dockRight = !menu.dockRight;
+            anchorMenu();
+            inhibit = now + .18;
+            break;
         case Action::Language:
             cell.english = !cell.english;
             break;
@@ -246,12 +290,25 @@ struct Interactor {
             return cell.host && cell.chooseHost(true);
         case Action::Manual:
             return cell.algorithm(Mode::Direct) && cell.chooseSpace(Space::Tool);
+        case Action::Demo:
+            if (!menu.small() || menu.walk || !cell.paused || cell.custom ||
+                cell.mode != Mode::Direct || cell.area != w.initial || !cell.available())
+                return false;
+            return cell.algorithm(Mode::Lift) && cell.run(true);
+        case Action::EndDemo:
+            if (cell.mode != Mode::Lift || !cell.available())
+                return false;
+            cell.run(false);
+            cell.manual();
+            return true;
         case Action::Algorithm:
             cell.hold();
             if (!cell.algorithm(Mode::Lift))
                 return false;
             go(w.initial);
             break;
+        case Action::Trim:
+            return menu.body && cell.algorithm(Mode::Trim);
         case Action::Plugin:
             cell.hold();
             return cell.algorithm(Mode::Host);
@@ -299,6 +356,11 @@ struct Interactor {
                 return false;
             go(e.draft[n].area);
             setPage(Page::Edit);
+            break;
+        case Action::Decoration:
+            if (!e.toggleDecoration(w))
+                return false;
+            cell.tell(Note::None);
             break;
         case Action::Rotate:
             return moved(e.nudge(w, {}, n * pi / 12));
@@ -352,6 +414,8 @@ struct Interactor {
             cell.requested.action = {};
             break;
         case Action::Track:
+            if (cell.mode == Mode::Trim)
+                cell.stopInput();
             menu.body = !menu.body;
             cell.body = BodyInput{};
             break;
@@ -519,7 +583,8 @@ struct Interactor {
     Event update(const Observation& input, bool focus, float elapsed, double now) {
         cell.clock = now;
         if (!focus || !input.valid || !input.tracked || !input.head.valid()) {
-            if (!cell.paused)
+            // A paused cell can still have a queued single step or an armed policy.
+            if (!cell.paused || cell.budget || cell.mode != Mode::Direct || cell.custom)
                 cell.stopInput();
             resetHands();
             cell.body = BodyInput{};
@@ -527,8 +592,14 @@ struct Interactor {
                 cell.update(now, 0);
             return {};
         }
-        if (!centered)
+        bool grounded = input.floorRelative &&
+                        (floorRelative || (input.head.p.z > .27f && input.head.p.z < 2.6f));
+        if (!centered || grounded != floorRelative) {
+            if (centered)
+                cell.stopInput();
+            floorRelative = grounded;
             center(input.head, now);
+        }
         Pose inv = origin.inverse();
         head = inv * input.head;
         cell.body = BodyInput{};
@@ -641,6 +712,19 @@ struct Interactor {
         for (int i = 0; i < 2; ++i)
             before[i] = rig[i].valid && rig[i].down;
         cell.update(now, elapsed);
+        // A timeout can stop the simulation while the menu is hidden. Show
+        // the notice once, never drop a layout draft or reuse a held pinch.
+        if (!cell.linkFailed() || cell.editor.editing)
+            linkNotice = false;
+        else if (!linkNotice) {
+            linkNotice = true;
+            resetHands();
+            menu.walk = false;
+            if (menu.hidden())
+                menu.show(Page::Dock);
+            anchorMenu();
+            inhibit = now + .25;
+        }
         return changed;
     }
 };

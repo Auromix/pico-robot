@@ -1,0 +1,8 @@
+{
+  "clamp": ["art", "bindery", "dressing", "print"],
+  "resize": {
+    "poly_wool_herringbone": [1024, 1024],
+    "rough_linen": [1024, 1024],
+    "wool_boucle": [1024, 1024]
+  }
+}

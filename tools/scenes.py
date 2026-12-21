@@ -195,7 +195,29 @@ def resolve(directory, root=ROOT):
     return s
 
 
-def cpp(items):
+def decorations(items, root):
+    """Render-only sections. They never change contact IDs, mass or reset packets."""
+    result = {}
+    for name in sorted({s for world in items.values() for s in world["library"]}):
+        lib = load(root / "assets" / (ident(name) + ".json"))
+        for key, spec in lib.get("decorations", {}).items():
+            check(key in lib["assets"], "Unknown decorated asset")
+            check(
+                lib["assets"][key].get("motion", "free") == "free",
+                "Decoration needs a movable body",
+            )
+            surfaces = spec["surfaces"]
+            check(
+                isinstance(surfaces, list) and 0 < len(surfaces) <= 8,
+                "Expected 1 to 8 optional surfaces",
+            )
+            check(len({ident(s) for s in surfaces}) == len(surfaces), "Duplicate optional surface")
+            labels = tuple(text(spec[k]) for k in ("remove", "attach", "remove_en", "attach_en"))
+            result[name + "/" + key] = (labels, surfaces)
+    return result
+
+
+def cpp(items, extras=None):
     def block(*args):
         return "{" + ", ".join(str(i) for i in args) + "}"
 
@@ -236,6 +258,15 @@ def cpp(items):
             )
         lines += ["};", "inline constexpr Item " + m + "[] = {"]
         for o in s["instances"]:
+            optional = []
+            if extras and o["asset"] in extras:
+                actions, surfaces = extras[o["asset"]]
+                optional.append(
+                    block(
+                        *(json.dumps(label, ensure_ascii=False) for label in actions),
+                        block(*(json.dumps(name) for name in surfaces)),
+                    )
+                )
             lines.append(
                 "    "
                 + block(
@@ -254,6 +285,7 @@ def cpp(items):
                     f(o["mass"]),
                     str(o.get("stiffness", 0) > 0).lower(),
                     str(o.get("shape", "box") == "box").lower(),
+                    *optional,
                 )
                 + ","
             )
@@ -305,7 +337,7 @@ def compile_worlds(root=ROOT):
     byid = {s["id"]: s for s in scenes}
     return {
         root / "host/pico_robot/worlds.json": json.dumps(byid, ensure_ascii=False, indent=2) + "\n",
-        root / "core/include/picorobot/worlds.hpp": cpp(byid),
+        root / "core/include/picorobot/worlds.hpp": cpp(byid, decorations(byid, root)),
     }
 
 

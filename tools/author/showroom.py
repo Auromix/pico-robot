@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -23,6 +24,17 @@ from review import configure
 ROOT = Path(__file__).resolve().parents[2]
 # Camera azimuth from the front and inclination above the floor, in degrees.
 ANGLES = {
+    "sectional": (-27, 19),
+    "dining_set": (34, 24),
+    "primary_bed": (-33, 28),
+    "guest_bed": (29, 24),
+    "single_bed": (-30, 30),
+    "coffee_table": (31, 20),
+    "lounge_chair": (30, 18),
+    "floor_lamp": (-34, 13),
+    "side_table": (29, 16),
+    "rug": (30, 42),
+    "tree": (-21, 12),
     "camera": (26, 19),
     "teapot": (19, 22),
     "train": (29, 22),
@@ -49,6 +61,39 @@ ANGLES = {
     "wash": (30, 14),
     "can": (10, 14),
     "diffuser": (15, 14),
+}
+
+
+# Components keep the assembly's pivot and orientation. A side or rear
+# elevation reveals the folded straps and cable better than the front.
+PART_ANGLES = {
+    "book": (67, 55),
+    "sleep_pillow": (24, 29),
+    "flowers": (-18, 18),
+    "vessel": (20, 18),
+    "switch": (30, 14),
+    "stand": (-30, 13),
+    "sling": (148, 19),
+    "frame": (-148, 26),
+    "back": (145, 23),
+    "shade": (24, 22),
+    "left_arm": (-40, 29),
+    "right_arm": (40, 29),
+    "top": (22, 37),
+    "slab": (-26, 31),
+    "throw": (-42, 29),
+    "runner": (30, 32),
+    "duvet": (-34, 35),
+    "carpet": (-28, 45),
+    "plant": (-21, 12),
+    "cable": (36, 57),
+    "headboard": (-32, 16),
+    "mattress": (28, 32),
+    "dining_chair": (-32, 20),
+    "bedstead": (31, 34),
+    "seat": (-37, 31),
+    "backrest": (-23, 15),
+    "base": (36, 24),
 }
 
 
@@ -79,19 +124,33 @@ def load_object(scene, path, record):
     xyz = np.concatenate(points)
     if triangles != record["triangles"] or not np.isfinite(xyz).all():
         raise ValueError("Broken geometry in " + path.name)
-    physics = record["physics"]
-    if physics.get("motion", "free") == "free":
+    physics = record.get("physics")
+    if "furniture" in record:
+        asset = record["furniture"]
+        if asset.get("parent"):
+            # Loose exports are centred exactly like the original child node.
+            aligned = np.allclose(xyz.min(0) + xyz.max(0), 0.0, atol=1e-5)
+        else:
+            aligned = abs(xyz[:, 2].min()) <= 1e-5
+        if not aligned or not np.allclose(np.ptp(xyz, axis=0), asset["size"], atol=1e-5):
+            raise ValueError(f"Furniture frame mismatch in {path.name}")
+        if not set(asset["parts"]) <= {ob.name for ob in added}:
+            raise ValueError("Lost editable nodes " + path.name)
+    elif physics.get("motion", "free") == "free":
         gap = float(xyz[:, 2].min() + physics["size"][2] * 0.5)
         if abs(gap) > 0.00025:
             raise ValueError(f"Support offset {gap} in " + path.name)
     return added, xyz
 
 
-def frame(scene, xyz, key):
+def frame(scene, xyz, key, component=False):
     lo, hi = xyz.min(0), xyz.max(0)
     size = float(np.max(hi - lo))
     middle = Vector((lo + hi) * 0.5)
-    a, b = map(math.radians, ANGLES.get(key, (30, 23)))
+    table = PART_ANGLES if component else ANGLES
+    stem = re.sub(r"_\d+$", "", key) if component else key
+    angles = table.get(stem, (26, 21))
+    a, b = map(math.radians, angles)
     direction = Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)))
     data = bpy.data.cameras.new("Studio portrait")
     data.lens = 78
@@ -108,10 +167,12 @@ def frame(scene, xyz, key):
     tangent = data.sensor_width / data.lens * 0.5
     scale = scene.render.resolution_y / scene.render.resolution_x
     # Fit real vertices, including handles and stems. Recenter in image space.
+    fill = 0.855 if component or key in {"sectional", "rug", "dining_set"} else 0.78
     distance = float(
         np.max(
             frame[:, 2]
-            + np.maximum(abs(frame[:, 0]) / 0.78, abs(frame[:, 1]) / (scale * 0.77)) / tangent
+            + np.maximum(abs(frame[:, 0]) / fill, abs(frame[:, 1]) / (scale * (fill - 0.01)))
+            / tangent
         )
     )
     uv = frame[:, :2] / (distance - frame[:, 2, None])
@@ -134,8 +195,8 @@ def frame(scene, xyz, key):
         emitter.rotation_euler = (middle - emitter.location).to_track_quat("-Z", "Y").to_euler()
         objects.append(emitter)
 
-    source("North window", (-1.32, -1.46, 1.78), 1.76, 2.34, 133, (1.0, 0.927, 0.839))
-    source("Top silk", (0.8, 0.98, 2.34), 1.87, 1.03, 105, (0.972, 0.984, 1.0))
+    source("North window", (-1.53, -1.24, 1.52), 1.55, 2.20, 118, (1.0, 0.927, 0.839))
+    source("Top silk", (0.8, 0.98, 2.34), 1.87, 1.03, 84, (0.972, 0.984, 1.0))
     source("Strip", (1.48, 0.37, 0.824), 0.34, 1.73, 33, (0.835, 0.904, 1.0))
     source("Page", (0.23, -1.77, 0.58), 1.24, 0.47, 18, (1, 0.956, 0.862))
     bpy.ops.mesh.primitive_plane_add(
@@ -146,11 +207,11 @@ def frame(scene, xyz, key):
     stock = bpy.data.materials.new("Warm grey card")
     stock.use_nodes = True
     bsdf = stock.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs["Base Color"].default_value = (0.46, 0.436, 0.401, 1)
+    bsdf.inputs["Base Color"].default_value = (0.38, 0.363, 0.342, 1)
     bsdf.inputs["Roughness"].default_value = 0.82
     seamless.data.materials.append(stock)
     objects.append(seamless)
-    return objects
+    return objects, angles
 
 
 def photograph(args):
@@ -171,15 +232,26 @@ def photograph(args):
     scene.cycles.use_denoising = True
     scene.world = bpy.data.worlds.new("Off-white bounce")
     scene.world.use_nodes = True
-    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.24, 0.25, 0.27, 1)
+    scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (
+        0.24,
+        0.25,
+        0.27,
+        1,
+    )
     manifest = json.loads((args.folder / "library.json").read_text())
     output = args.folder / "preview"
     output.mkdir(exist_ok=True)
     report = {}
-    selected = set(args.only)
-    for ident, record in manifest["models"].items():
+    wanted = set(args.only)
+    models = manifest["models"]
+    keys = {ident.split("/")[-1] for ident in models}
+    unknown = wanted - keys - set(models)
+    if unknown:
+        raise ValueError(f"Unknown assets: {sorted(unknown)}")
+    selected = {k for k in models if k in wanted or k.split("/")[-1] in wanted}
+    for ident, record in models.items():
         key = ident.split("/")[-1]
-        if selected and key not in selected:
+        if selected and ident not in selected:
             continue
         path = args.folder / record["file"]
         target = output / (path.stem + ".jpg")
@@ -189,7 +261,10 @@ def photograph(args):
             "size_m": np.ptp(xyz, axis=0).round(7).tolist(),
             "bounds_m": [xyz.min(0).round(7).tolist(), xyz.max(0).round(7).tolist()],
         }
-        accessories = frame(scene, xyz, key)
+        component = "parent" in record.get("furniture", {})
+        scene.view_settings.exposure = -0.47 if "furniture" in record else -0.18
+        accessories, angles = frame(scene, xyz, key, component)
+        report[ident]["view_deg"] = angles
         scene.render.filepath = str(target)
         bpy.ops.render.render(write_still=True)
         report[ident]["image"] = str(target.relative_to(args.folder))
@@ -200,8 +275,25 @@ def photograph(args):
         bpy.data.orphans_purge(do_recursive=True)
     if not report or (selected and len(report) != len(selected)):
         raise ValueError("Unknown asset")
-    if not selected:
-        (output / "index.json").write_text(json.dumps(report, indent=2) + "\n")
+    # Keep earlier shots when selecting just one object, but never identify an
+    # old portrait as a render of a newer mesh or of a different material.
+    index = output / "index.json"
+    if selected and index.is_file():
+        previous = json.loads(index.read_text())
+        for ident, record in models.items():
+            if ident in report or ident not in previous:
+                continue
+            photo = previous[ident]
+            image = output / (Path(record["file"]).stem + ".jpg")
+            if (
+                photo.get("sha256") == record["sha256"]
+                and photo.get("image") == str(image.relative_to(args.folder))
+                and image.is_file()
+                and hashlib.sha256(image.read_bytes()).hexdigest() == photo.get("image_sha256")
+            ):
+                report[ident] = photo
+    records = {ident: report[ident] for ident in models if ident in report}
+    index.write_text(json.dumps(records, indent=2) + "\n")
 
 
 if __name__ == "__main__":

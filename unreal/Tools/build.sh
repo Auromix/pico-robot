@@ -26,6 +26,16 @@ android() {
       -archive -archivedirectory="$root/dist/unreal" -map=/Engine/Maps/Entry \
       -AdditionalCookerOptions="-unattended -NoSound" -UbtArgs="-MaxParallelActions=$actions -NoUBA -NoUBALocal"
 }
+mac_preview() {
+    # Local, ad hoc Apple silicon build only. The Android immersive target
+    # keeps its own game settings and distribution signature.
+    python3 "$root/unreal/Tools/mac_icon.py"
+    "$engine/Build/BatchFiles/RunUAT.sh" -WaitForUATMutex BuildCookRun -project="$project" \
+      -nop4 -utf8output -unattended -nocompileeditor -platform=Mac -clientconfig=Shipping \
+      -build -cook -stage -pak -package -archive -archivedirectory="$root/dist/desktop" \
+      -map=/Engine/Maps/Entry -AdditionalCookerOptions="-unattended -NoSound" \
+      -UbtArgs="-MaxParallelActions=$actions -NoUBA -NoUBALocal -architecture=arm64"
+}
 release() {
     PICO_CONFIG=Shipping android
     local dir="$root/unreal/Intermediate/Android/arm64/gradle"
@@ -38,8 +48,9 @@ release() {
 case "${1:-all}" in
     editor) build_editor ;;
     assets) prepare; assets ;;
+    mac-preview) prepare; mac_preview ;;
     android) prepare --android; android ;;
     release) prepare --android; release ;;
     all) prepare --android; build_editor; assets; android ;;
-    *) echo "Usage: $0 [editor|assets|android|release|all]" >&2; exit 1 ;;
+    *) echo "Usage: $0 [editor|assets|mac-preview|android|release|all]" >&2; exit 1 ;;
 esac

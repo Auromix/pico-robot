@@ -14,7 +14,17 @@ def signature(sections, geometry):
         k = section["key"]
         digest.update(
             repr(
-                (section["group"], k, name, COLOURS[name], physical(name), tex, TEXTURES.get(tex))
+                (
+                    section["group"],
+                    k,
+                    name,
+                    COLOURS[name],
+                    physical(name),
+                    tex,
+                    TEXTURES.get(tex),
+                    section.get("light_from"),
+                    section.get("cord_radius"),
+                )
             ).encode()
         )
         digest.update(geometry[k].tobytes())

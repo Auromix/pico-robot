@@ -235,7 +235,9 @@ class Service:
                 fields = receive(reader)
                 start = time.monotonic()
                 result = session.command(fields)
-                if time.monotonic() - start > LEASE:
+                elapsed = time.monotonic() - start
+                if elapsed > LEASE:
+                    LOG.warning("Discarding late simulation advance (%.1f ms)", elapsed * 1000)
                     raise TimeoutError("advance exceeded deadline")
                 snapshot(stream, epoch, session.seq, result)
 

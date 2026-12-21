@@ -21,10 +21,24 @@ For a linked headset, put Android platform-tools on `PATH` and authorize USB deb
 
 ```sh
 adb devices -l
+pico-robot doctor
 pico-robot serve --usb --warmup all --policy pico_robot.policies.scan:create
 ```
 
 Wait for `127.0.0.1:49371`. The first run can compile Warp kernels before the server starts. Choose **Physics → Host · Newton** in the headset and press **Run**. The server binds to loopback only. It removes a USB reverse rule it created on a normal shutdown. If the cable was unplugged, reconnect and start it again. Use `adb -d reverse --list` to check the rule. Use `--warmup none` for lazy loading or specify a robot ID to load just that pack.
+
+### Select a specific device
+
+When several USB devices are connected, use a serial from `adb devices -l`. Substitute `adb -s "$SERIAL"` for `adb -d` in the install and diagnostic commands.
+
+```sh
+pico-robot doctor --serial "$SERIAL"
+pico-robot serve --serial "$SERIAL" --warmup all --policy pico_robot.policies.scan:create
+```
+
+`doctor` reads the host package versions, selected device model, API, ABI, installed app, hand permission and reverse rule. A grant may be unavailable on some systems. Confirm live tracking in the headset. The check does not request access, probe the service, change any settings or capture poses. An emulator can verify packaging and native dynamics even when it cannot run the headset experience.
+
+Specifying a serial enables forwarding. The companion preserves matching rules already present, refuses to override conflicting ports and pins cleanup to the original device. Check for an existing session if the device port points elsewhere.
 
 ## Mac preview
 
@@ -47,12 +61,25 @@ The staged motion models are generated from `host/pico_robot/{catalog,worlds}.js
 | Mouse and left button | Aim, press and drag as the right controller |
 | Right button | Grip |
 | Arrow keys | Look around |
+| W, A, S, D | Walk or sidestep in the preview. Hold left Shift to slow down. |
+| Q, E | Lower or raise the preview viewpoint |
 | Space, period, R | Play/pause, single step, reset |
 | 1, 2, 3 | Select the three teaching rigs in catalog order |
 | Tab, M, C | Recall menu, hide menu, recenter |
 | G | Toggle gripper |
 
 See [test commands](testing.md) for offscreen screenshots and the mobile shader preview.
+
+### Package an Apple silicon preview locally
+
+After the editor and asset steps, build a windowed app using the Mac-specific [local signing settings](../unreal/Config/Mac/MacEngine.ini). The icon generator needs `resvg-py`. Packaging the first time also compiles Metal shaders.
+
+```sh
+python -m pip install resvg-py==0.5.0
+unreal/Tools/build.sh mac-preview
+```
+
+Open `dist/desktop/Mac/PicoRobot-Mac-Shipping.app` on the build Mac. The desktop preview supports the same keyboard controls and local solver. To use Newton on this same Mac, run `pico-robot serve --warmup all` and select the host in the app. It connects over loopback. This local build uses an ad hoc signature and has no notarization. It is intended for development on the build machine only. There is no desktop binary in the public release.
 
 ## Android on Apple silicon
 
@@ -99,6 +126,6 @@ adb -d install -r pico-robot.apk
 adb -d shell am start -n org.auromix.picorobot.unreal/com.epicgames.unreal.GameActivity
 ```
 
-For a locally built release use `dist/pico-robot.apk`. A signing certificate mismatch prevents an in-place update. Keep the same key for upgrades. Uninstalling clears saved layouts. Only transfer your own settings if you plan to change signing keys. The first launch starts paused. A hand tracking permission prompt can interrupt input. Return to the app after allowing it and inspect **Control → Input**.
+For a locally built release use `dist/pico-robot.apk`. A signing certificate mismatch prevents an in-place update. Keep the same key for upgrades. On a matching Android package, Shipping can read a Development layout if there is no newer internal save. Revisions with different scene fingerprints start with their defaults. Uninstalling clears saved layouts. Only transfer your own settings if you plan to change signing keys. The first launch starts paused. A hand tracking permission prompt can interrupt input. Return to the app after allowing it and inspect **Control → Input**.
 
 If a model fails to load, check for mixed revisions before reinstalling. Regenerate the catalog, motion models, material assets and the APK together. The project [rejects incompatible scene/robot bindings](protocol.md).

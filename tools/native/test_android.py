@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "build/android-qa"
-BINARIES = ("test_core", "test_interaction", "test_standalone", "live_client")
+BINARIES = ("test_core", "test_interaction", "test_partitions", "test_standalone", "live_client")
 
 
 def build():
@@ -82,7 +82,7 @@ def run(target: list[str], linked: bool = False):
             for name in ("model.prscene", "field.prlight"):
                 if name == "model.prscene" or (directory / name).is_file():
                     adb("push", str(directory / name), dest + "/")
-        cmds = ["test_core", "test_interaction", "test_standalone models"]
+        cmds = ["test_core", "test_interaction", "test_partitions", "test_standalone models"]
         if linked:
             cmds.append("live_client --policy")
         for cmd in cmds:

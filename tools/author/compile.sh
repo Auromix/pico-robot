@@ -19,11 +19,13 @@ python tools/scenes.py
 blender "$author/studio.py" -- --width 1920 --blend
 python "$author/unwrap.py" --density 36 --padding 4
 blender "$author/probe.py"
-blender "$author/bake.py" -- --samples "${PICO_BAKE_SAMPLES:-768}"
+blender "$author/bake.py" -- --samples "${PICO_BAKE_SAMPLES:-1152}"
 "$filter" "$scratch/irradiance.npy" "$scratch/filtered.npy" 4096
 blender "$author/store_light.py" -- cloud_home --filtered
 python "$author/export.py"
+python "$author/furniture.py" --index
 python "$author/supports.py"
 python "$author/field.py" --spacing .23 --rays 384
 blender "$author/review.py"
+blender "$author/editable.py"
 echo "Cloud Home ready."

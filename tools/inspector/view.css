@@ -240,12 +240,13 @@ nav {
   color: #728183;
 }
 .filters {
-  gap: 5px;
+  gap: 2px;
+  flex-wrap: wrap;
   margin: 0 0 12px;
 }
 .filters button {
   font-size: 12px;
-  padding: 7px 11px;
+  padding: 7px 7px;
   border-radius: 6px;
   color: var(--muted);
 }
@@ -350,6 +351,42 @@ canvas {
   touch-action: none;
   cursor: grab;
 }
+canvas.pick {
+  cursor: zoom-in;
+}
+#partHint {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  max-width: 70%;
+  border-radius: 7px;
+  padding: 6px 11px;
+  background: var(--ink);
+  color: white;
+  font-size: 12px;
+  font-weight: 550;
+}
+#dressing,
+#whole {
+  min-width: 0;
+  pointer-events: auto;
+  background: #ffffffed;
+  color: var(--teal);
+  box-shadow: 0 2px 6px #1535340c;
+  font-size: 13px;
+}
+#whole span:first-of-type {
+  white-space: nowrap;
+}
+#inspected {
+  min-width: 0;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 canvas:active {
   cursor: grabbing;
 }
@@ -436,6 +473,37 @@ canvas:active {
 }
 #fit {
   border-top: 1px solid var(--line);
+}
+#sun[aria-pressed="true"] {
+  background: var(--teal);
+  color: white;
+}
+#lightBox {
+  position: absolute;
+  right: calc(100% + 9px);
+  bottom: 0;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  border-radius: 11px;
+  background: #ffffffed;
+  box-shadow: 0 2px 8px #1732350e;
+  font-size: 12px;
+  font-weight: 550;
+}
+#lightReadout {
+  width: 37px;
+  font: 12px var(--mono);
+  text-align: right;
+}
+#lightAngle {
+  width: clamp(76px, 25vw, 140px);
+  height: 30px;
+  cursor: pointer;
+}
+#sun {
   border-radius: 0 0 6px 6px;
 }
 .footer {
@@ -520,6 +588,22 @@ dt {
   font-family: inherit;
   font-weight: 600;
   font-size: 13px;
+}
+#nodes {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+#node {
+  margin-top: 8px;
+  width: 100%;
+  padding: 9px 7px;
+  font: inherit;
+  font-weight: 550;
+  background: var(--paper, #f7faf9);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 7px;
 }
 #joint {
   background: #eaf3f2;
@@ -747,6 +831,7 @@ pre {
 }
 @media (max-width: 580px) {
   .location,
+  #inspected,
   .legend svg,
   .navtitle {
     display: none !important;
@@ -783,11 +868,11 @@ pre {
   }
   .filters {
     gap: 1px;
-    flex-shrink: 0;
+    flex-shrink: 1;
   }
   .filters button {
     font-size: 12px;
-    padding: 7px;
+    padding: 7px 5px;
   }
   .search {
     min-width: 96px;

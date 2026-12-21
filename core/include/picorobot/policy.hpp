@@ -2,7 +2,7 @@
 #include "model.hpp"
 
 namespace pr {
-enum class Mode { Direct, Lift, Host };
+enum class Mode { Direct, Lift, Host, Trim };
 struct PolicyInput {
     const Robot& robot;
     const World& world;

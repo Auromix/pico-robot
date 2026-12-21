@@ -16,14 +16,16 @@ struct StepWindow {
 
     int next(int queued) const { return std::clamp(queued, 0, limit); }
 
-    void acknowledge(int steps, double seconds) {
+    void acknowledge(int steps, double seconds, bool firstPoll = false) {
         if (steps <= 0)
             return; // A paused poll contains no timing information on the solver.
-        if (seconds > .055) {
-            // When one frame was expensive, cut quickly. Retain a few steps per round trip.
+        // A client polling every 40 ms cannot observe a 5 ms reply any earlier.
+        // Only a complete reply in the next poll gets this allowance. Reads
+        // spanning several polls keep the shorter thresholds. The lease is unchanged.
+        if (seconds > (firstPoll ? .075 : .055)) {
             limit = std::max(4, std::min(limit / 2, steps));
             fast = 0;
-        } else if (seconds < .032 && steps >= limit - 1) {
+        } else if (seconds < (firstPoll ? .050 : .032) && steps >= limit - 1) {
             if (++fast >= 5) {
                 limit = std::min(wire::maxSteps, limit + 1);
                 fast = 0;
@@ -46,7 +48,7 @@ class Connection {
     Phase phase = Phase::Local;
     uint64_t epoch{}, seq{}, received{};
     bool plugin = false, newton = false;
-    double rtt = 0;
+    double rtt = 0, expiredAfter = 0;
     StepWindow window{};
     State last{};
     void stop(Phase reason = Phase::Local) {
@@ -55,10 +57,11 @@ class Connection {
         in.clear();
         out.clear();
         waiting = false;
+        queuedLastTick = false;
         received = 0;
         window = {};
         plugin = newton = false;
-        rtt = 0;
+        rtt = expiredAfter = 0;
     }
     void start(const Robot& r, const World& w, const Layout& layout, uint64_t generation,
                double now) {
@@ -100,9 +103,13 @@ class Connection {
         if (now < sentAt || now - sentAt > (phase == Phase::Connected ? wire::lease
                                             : phase == Phase::Opening ? 2.
                                                                       : 120.)) {
+            const double age = now - sentAt;
             stop(Phase::Lost);
+            expiredAfter = age;
             return false;
         }
+        const bool firstPoll = queuedLastTick;
+        queuedLastTick = false;
         bool fresh = false;
         if (phase == Phase::Opening) {
             pollfd p{fd, POLLOUT, 0};
@@ -154,7 +161,7 @@ class Connection {
                         received = seq;
                         fresh = true;
                         rtt = now - sentAt;
-                        window.acknowledge(int(last.step - before), rtt);
+                        window.acknowledge(int(last.step - before), rtt, firstPoll);
                     }
                     in.clear();
                     waiting = false;
@@ -193,13 +200,14 @@ class Connection {
     const World* world = nullptr;
     uint64_t requested = 0;
     std::string binding, out, in;
-    bool waiting = false;
+    bool waiting = false, queuedLastTick = false;
     double sentAt = 0;
     static bool retry() { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
     void queue(std::string s, double now) {
         out = std::move(s);
         sentAt = now;
         waiting = true;
+        queuedLastTick = true;
     }
     void closeSocket() {
         if (fd >= 0)

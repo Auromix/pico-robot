@@ -4,6 +4,7 @@ from math import cos, pi, sin
 from pathlib import Path
 
 from design import Form
+from jackets import design
 
 JACKETS = [
     ("28504b", "ebe1c6", "Wild Garden"),
@@ -136,7 +137,8 @@ def draw():
             f'<use href="#tree" color="{col}" transform="translate({x} {y}) scale({0.85 + sin(k) * 0.2})"/>'
         )
     out.append('<rect width="1024" height="1024" fill="url(#weave)"/>')
-    out.append('<rect y="1460" width="1024" height="588" fill="url(#pages)"/>')
+    out.append('<rect x="291" y="1928" width="725" height="118" fill="url(#pages)"/>')
+    out.append(design(JACKETS))
     out.append('<rect y="1030" width="1024" height="401" fill="#27282b"/>')
     for j, row in enumerate(KEYS):
         for i, key in enumerate(row):
@@ -241,7 +243,7 @@ def bound_volume(part):
     x, y, z = [0.5 * d for d in part["size"]]
     a, b, c, d = part["data"][0]
     faces = []
-    pages = (24, 1484, 954, 2006)
+    pages = (314, 1937, 996, 2036)
     cover = (a + 21, b + 36, a + 29, b + 52)
 
     def quad(vertices, uvrect):
@@ -272,6 +274,46 @@ def bound_volume(part):
                 (-x + 0.006, p[1], side * z),
             ]
             quad(v if side > 0 else v[::-1], cover)
+    if len(part["data"]) > 1:
+        # Volumes seen at arm's length have overhanging boards on three sides.
+        # In this local frame X runs away from the spine and Y is thickness.
+        board = part["data"][1]
+
+        def block(x0, x1, y0, y1, z0, z1, stock):
+            for side in (-1, 1):
+                Y = y0 if side < 0 else y1
+                Z = z0 if side < 0 else z1
+                v = [(x0, Y, z0), (x1, Y, z0), (x1, Y, z1), (x0, Y, z1)]
+                outside = abs(abs(Y) - y) < 1e-8
+                if outside and side > 0:
+                    # Reserve most of the small back-cover tile for a 32 mm
+                    # publisher's device, stretching only blank paper to the edges.
+                    a0, b0, a1, b1 = part["data"][2][1]
+                    xs = (x1, 0.016, -0.016, x0)
+                    zs = (z1, 0.016, -0.032, z0)
+                    us, vs = (a0, a0 + 6, a1 - 6, a1), (b0, b0 + 8, b1 - 8, b1)
+                    for i in range(3):
+                        for j in range(3):
+                            quad(
+                                [
+                                    (xs[i], Y, zs[j + 1]),
+                                    (xs[i + 1], Y, zs[j + 1]),
+                                    (xs[i + 1], Y, zs[j]),
+                                    (xs[i], Y, zs[j]),
+                                ],
+                                (us[i], vs[j], us[i + 1], vs[j + 1]),
+                            )
+                else:
+                    quad(v if side < 0 else v[::-1], part["data"][2][0] if outside else stock)
+                v = [(x0, y0, Z), (x1, y0, Z), (x1, y1, Z), (x0, y1, Z)]
+                quad(v if side > 0 else v[::-1], stock)
+            # The long fore edge shows leaves running from head to tail.
+            quad([(x1, y1, z0), (x1, y1, z1), (x1, y0, z1), (x1, y0, z0)], stock)
+
+        for h in (-y, y - board):
+            block(-x + 0.003, x, h, h + board, -z, z, cover)
+        block(-x + 0.005, x - 0.003, -y + board, y - board, -z + 0.003, z - 0.003, pages)
+        return faces
     for side in (-1, 1):
         v = [
             (-x + 0.003, y * side, -z),
@@ -287,5 +329,5 @@ def bound_volume(part):
             (-x + 0.006, y, z * side),
         ]
         quad(v if side > 0 else v[::-1], pages)
-    quad([(x, -y, -z), (x, y, -z), (x, y, z), (x, -y, z)], pages)
+    quad([(x, y, -z), (x, y, z), (x, -y, z), (x, -y, -z)], pages)
     return faces

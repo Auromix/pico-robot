@@ -29,8 +29,11 @@ COLOURS = {
     "boucle": "e2d6bf",
     "twine": "cfc5b2",
     "piping": "baa990",
+    "boucle_welt": "c5b59d",
     "leather": "9f633f",
     "leather_edge": "6d4630",
+    "leather_welt": "714937",
+    "twine_welt": "bbae97",
     "leather_dark": "533528",
     "slate": "5c6062",
     "bone": "ddd0b1",
@@ -68,14 +71,19 @@ COLOURS = {
     "cloud": "d7e0e6",
     "cocoa": "421d0c",
     "copper": "b65d3e",
+    "rust_welt": "b65d3e",
     "floor": "a88160",
     "forest": "35574e",
     "glass": "5e7d81",
     "gold": "bb925b",
     "honey": "d39850",
+    "ochre": "d29853",
+    "petal": "f5f2e8",
+    "pollen": "e4a629",
     "indigo": "263d5a",
     "ink": "222528",
     "ivory": "eae1cf",
+    "percale": "e9e4d9",
     "jade": "6c978d",
     "leaf": "345736",
     "leaf2": "557337",
@@ -131,17 +139,37 @@ def texture(name):
         return "leaves"
     if name == "travertine":
         return "Travertine006"
-    if name in ("boucle", "twine", "slate", "bone", "olive", "rust"):
+    if name in (
+        "boucle",
+        "boucle_welt",
+        "twine",
+        "twine_welt",
+        "slate",
+        "bone",
+        "olive",
+        "rust",
+    ):
         return "poly_wool_herringbone"
     if name in ("weave", "weft"):
         return "hessian_380"
     if name == "check":
         return "wool_boucle"
-    if name in ("leather", "leather_dark", "tan"):
+    if name in ("leather", "leather_dark", "leather_welt", "tan"):
         return "brown_leather"
     if name in ("plaster", "pale"):
         return "plastered_wall"
-    if name in ("linen", "ivory", "sand", "canvas", "copper", "forest", "indigo"):
+    if name in (
+        "linen",
+        "ivory",
+        "percale",
+        "sand",
+        "canvas",
+        "copper",
+        "rust_welt",
+        "forest",
+        "indigo",
+        "ochre",
+    ):
         return "rough_linen"
     return ""
 
@@ -169,7 +197,7 @@ def physical(name):
         return (0.185, 0.05)
     if name in ("nut", "oak", "walnut", "floor", "travertine"):
         return (0.391, 0.017)
-    if name in ("leather", "leather_dark", "tan"):
+    if name in ("leather", "leather_dark", "leather_welt", "tan"):
         return (0.418, 0.01)
     return (0.715, 0.0)
 

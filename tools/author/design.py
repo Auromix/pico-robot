@@ -26,9 +26,15 @@ class Studio:
     group: str = "Architecture"
     index: int = -1
     seed: int = 248
+    assemblies: dict = field(default_factory=dict)
 
     def __post_init__(self):
         self.rng = random.Random(self.seed)
+
+    def mark(self, node=""):
+        # Optional names for reusable fixed furniture. These markers must never
+        # split the in-game render batches or alter the collision catalogue.
+        self.assemblies[len(self.parts)] = node
 
     def add(self, form, solid=False):
         if any(x <= 0 or not math.isfinite(x) for x in form.size):
@@ -199,14 +205,38 @@ class Studio:
         )
         self.disk("light", x, y, z - 0.002, r * 0.88, 0.006, 28)
 
-    def cushion(self, m, x, y, z, w, b, h, r=0.061, yaw=0, tilt=0, roll=0, solid=False, welt=True):
-        phase = self.rng.random()
-        self.add(Form("seat", m, (x, y, z), (w, b, h), (tilt, roll, yaw), r, (phase,)))
+    def cushion(
+        self,
+        m,
+        x,
+        y,
+        z,
+        w,
+        b,
+        h,
+        r=0.061,
+        yaw=0,
+        tilt=0,
+        roll=0,
+        solid=False,
+        welt=True,
+        *,
+        detail=None,
+    ):
+        phase = self.rng.random() if detail is None else detail
+        seat = Form("seat", m, (x, y, z), (w, b, h), (tilt, roll, yaw), r, (phase,))
+        self.add(seat)
         if welt:
             self.add(
                 Form(
                     "welt",
-                    "leather_edge" if m in ("leather", "leather_dark") else "piping",
+                    (
+                        m + "_welt"
+                        if m in ("boucle", "twine", "leather")
+                        else "leather_edge"
+                        if m == "leather_dark"
+                        else "piping"
+                    ),
                     (x, y, z),
                     (w, b, h),
                     (tilt, roll, yaw),
@@ -225,6 +255,8 @@ class Studio:
                     "shape": "box",
                 }
             )
+
+        return seat
 
     def pillow(self, m, x, y, z, yaw=0, k=1, tilt=-0.31, roll=0):
         phase = self.rng.random()

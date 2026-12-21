@@ -17,6 +17,7 @@ public class PicoRobot : ModuleRules
         PublicSystemIncludePaths.Add(Path.Combine(physics, "include"));
         if (target.Platform == UnrealTargetPlatform.Mac)
         {
+            PrivateDependencyModuleNames.AddRange(new string[] { "ApplicationCore", "SlateCore" });
             string path = Path.Combine(physics, "libmujoco.dylib");
             PublicAdditionalLibraries.Add(path);
             RuntimeDependencies.Add("$(BinaryOutputDir)/libmujoco.dylib", path);

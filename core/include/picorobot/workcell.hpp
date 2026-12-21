@@ -1,7 +1,7 @@
 #pragma once
 #include "connection.hpp"
 #include "layout.hpp"
-#include "policy.hpp"
+#include "posture.hpp"
 #include <functional>
 #include <utility>
 
@@ -40,6 +40,7 @@ struct Workcell {
     Command requested{};
     Manual direct;
     VerticalLift lift;
+    BodyTrim trim;
     const Policy* custom = nullptr;
     BodyInput body{};
     Mode mode = Mode::Direct;
@@ -55,6 +56,9 @@ struct Workcell {
     Target& goal() { return requested.arms[arm]; }
     const Target& goal() const { return requested.arms[arm]; }
     PolicyInput input() const { return {robot(), world(), state, requested, arm, body}; }
+    bool detached(int i) const {
+        return (editor.editing ? editor.draft : layouts[scene])[i].detached;
+    }
     Pose itemPose(int i) const { return editor.editing ? editor.pose(i) : state.objects[i].pose; }
     void tell(Note n, float seconds = 2.45f) {
         noticeUntil = clock + seconds;
@@ -87,6 +91,7 @@ struct Workcell {
         remainder = 0;
         budget = 0;
         mode = Mode::Direct;
+        trim.clear();
         custom = nullptr;
         link.stop();
         requested = home(robot());
@@ -112,6 +117,11 @@ struct Workcell {
     bool connected() const {
         return !host || (link.phase == Connection::Phase::Connected && link.received > 0);
     }
+    bool linkFailed() const {
+        return host && (link.phase == Connection::Phase::Lost ||
+                        link.phase == Connection::Phase::Mismatch ||
+                        link.phase == Connection::Phase::Rejected);
+    }
     bool available() const { return !editor.editing && !fault && connected(); }
     bool selectRobot(int i) {
         if (editor.editing || i < 0 || i >= robotCount)
@@ -136,6 +146,8 @@ struct Workcell {
         if (editor.editing)
             return false;
         hold();
+        if (mode == Mode::Trim)
+            manual();
         editor.open(saved());
         tell(Note::Edit);
         return true;
@@ -191,6 +203,10 @@ struct Workcell {
         }
         if (!available())
             return false;
+        if (paused && mode == Mode::Trim && !trim.start(input())) {
+            stopInput();
+            return false;
+        }
         paused = false;
         tell(Note::None);
         return true;
@@ -203,6 +219,7 @@ struct Workcell {
     }
     void manual() {
         mode = Mode::Direct;
+        trim.clear();
         custom = nullptr;
         for (int a = 0; a < robot().arms; ++a)
             requested.arms[a] = observed(robot(), a, state.arms[a], Space::Joint);
@@ -211,7 +228,9 @@ struct Workcell {
     bool chooseArm(int a) {
         if (a < 0 || a >= robot().arms || editor.editing)
             return false;
-        if (mode == Mode::Lift)
+        if (mode == Mode::Trim)
+            hold();
+        if (mode == Mode::Lift || mode == Mode::Trim)
             manual();
         arm = a;
         axis = 0;
@@ -270,7 +289,14 @@ struct Workcell {
             tell(Note::NoObject);
             return false;
         }
-        if (next == Mode::Direct)
+        if (next == Mode::Trim) {
+            hold();
+            manual();
+            if (!trim.start(input())) {
+                tell(Note::Tracking);
+                return false;
+            }
+        } else if (mode == Mode::Trim || next == Mode::Direct)
             manual();
         mode = next;
         custom = policy;
@@ -280,6 +306,8 @@ struct Workcell {
     Command sample() const {
         if (mode == Mode::Lift)
             return lift.sample(input());
+        if (mode == Mode::Trim)
+            return trim.sample(input());
         return (custom ? custom : &direct)->sample(input());
     }
     bool validate(const Command& c) const {
@@ -295,6 +323,14 @@ struct Workcell {
             note = Note::None;
         if (fault)
             return;
+        if (mode == Mode::Trim) {
+            auto status = trim.prepare(input());
+            if (status != BodyTrim::Status::Ready) {
+                stopInput();
+                if (status == BodyTrim::Status::Limit)
+                    tell(Note::Bounds);
+            }
+        }
         if (!paused && available()) {
             remainder += bounded(elapsed, 0, .05f);
             int steps = int(remainder / double(physicsDt));
@@ -310,9 +346,7 @@ struct Workcell {
             }
             if (link.update(now, budget, arm, mode == Mode::Host, cmd, body))
                 state = link.last;
-            if (link.phase == Connection::Phase::Lost ||
-                link.phase == Connection::Phase::Mismatch ||
-                link.phase == Connection::Phase::Rejected) {
+            if (linkFailed()) {
                 if (!paused || mode != Mode::Direct) {
                     hold();
                     manual();

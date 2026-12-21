@@ -7,9 +7,10 @@ float3 N = N0;
 float rough = lerp(.405,Coating.x,saturate(GlowLevel.y));
 float metal = lerp(.12,Coating.y,saturate(GlowLevel.y));
 #else
-float3 N = normalize(lerp(N0,Detail.xyz,saturate(Features.y)));
-float rough = saturate(AlphaValue + (Microsurface-.5)*Features.y*.34);
-float metal = saturate(Features.x);
+float2 finish = lerp(Features.xy, SurfaceProfile.xy, SurfaceProfile.z);
+float3 N = normalize(lerp(N0,Detail.xyz,saturate(finish.y)));
+float rough = saturate(AlphaValue + (Microsurface-.5)*finish.y*.34);
+float metal = saturate(finish.x);
 pigment *= (Bias + Diffuse.rgb * ScaleRGB.rgb);
 #endif
 float3 V = normalize(VWorld.xyz);
@@ -45,6 +46,12 @@ result *= .205 + .795 * AlphaValue * AlphaValue;
 result += 5.5 * GlowLevel.x * pigment;
 #elif PR_ITEM
 result *= .16 + .84 * Cavity.x * Cavity.x;
+// The support hides part of the lower hemisphere from the object too.
+// Evaluate this in local coordinates to keep millimetre-scale precision.
+float separation = dot(Plane.xyz,float3(BodyXY.xy,Cavity.y)) + HeightOffset;
+float nearSupport = 1.0-saturate(separation);
+float blocked = .33*saturate(1.0-N0.z) + .50*saturate(-N0.z);
+result *= 1.0-blocked*nearSupport*nearSupport;
 #endif
 float3 x = max(result,0.0)*.686*Room.z;
 x *= lerp(.74,1.0,smoothstep(.013,.60,dot(x,float3(.21,.72,.07))));

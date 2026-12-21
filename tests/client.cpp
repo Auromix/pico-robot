@@ -1,5 +1,6 @@
 // Native client against a real host. Uses the identical transport and control
 // loop as the on-headset app, across layout changes, policy and joint goals.
+#include "trim.hpp"
 #include <chrono>
 #include <iostream>
 #include <picorobot/workcell.hpp>
@@ -20,12 +21,23 @@ int main(int argc, char**) {
     auto seconds = [&]() {
         return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
     };
+    double peakRTT = 0, peakGap = 0;
     auto wait = [&](auto condition, float dt = 0.f) {
         double before = seconds();
+        double previous = before;
         while (!condition() && seconds() - before < 135.) {
-            cell.update(seconds(), dt);
-            if (cell.fault || cell.link.phase >= Connection::Phase::Lost)
+            const double now = seconds();
+            peakGap = std::max(peakGap, now - previous);
+            previous = now;
+            const int limit = cell.link.window.limit;
+            cell.update(now, dt);
+            peakRTT = std::max(peakRTT, cell.link.rtt);
+            if (cell.fault || cell.link.phase >= Connection::Phase::Lost) {
+                std::cerr << "timeout_ms=" << cell.link.expiredAfter * 1000
+                          << " previous_step_limit=" << limit << " peak_rtt_ms=" << peakRTT * 1000
+                          << " peak_poll_gap_ms=" << peakGap * 1000 << '\n';
                 return false;
+            }
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         return condition();
@@ -35,6 +47,7 @@ int main(int argc, char**) {
         cell.scene = w;
         cell.saved() = initial(cell.world());
         for (int r = 0; r < robotCount; ++r) {
+            peakRTT = peakGap = 0;
             cell.clock = seconds();
             REQUIRE(cell.selectRobot(r));
             REQUIRE(wait([&] { return cell.connected(); }));
@@ -63,6 +76,14 @@ int main(int argc, char**) {
                 cell.hold();
                 REQUIRE(cell.algorithm(Mode::Direct));
             }
+            cell.hold();
+            REQUIRE(cell.reset());
+            REQUIRE(wait([&] { return cell.connected(); }));
+            REQUIRE(cell.chooseArm(arm));
+            REQUIRE(test::exerciseTrim(cell, [&](unsigned n) {
+                auto until = cell.state.step + n;
+                return wait([&] { return cell.state.step >= until || cell.paused; }, .01f);
+            }));
             if (cell.world().id != "cloud_home")
                 continue;
             REQUIRE(cell.edit());
@@ -95,9 +116,22 @@ int main(int argc, char**) {
             REQUIRE(high > .145f && cell.state.objects[index].pose.p.z < .034f);
             std::cout << cell.robot().id << " Newton OK lift_mm=" << (high - .025f) * 1000
                       << " messages=" << cell.link.received << " plugin=" << cell.link.plugin
+                      << " peak_rtt_ms=" << peakRTT * 1000 << " peak_poll_gap_ms=" << peakGap * 1000
                       << std::endl;
         }
     }
+    // Advance the poll clock while the host has an outstanding request. A reply
+    // already sitting in the socket is just as stale as an unreceived one.
+    REQUIRE(cell.paused && cell.connected() && cell.run(true));
+    const auto stoppedAt = cell.state.step;
+    cell.update(cell.clock + wire::lease + .001, .035f);
+    REQUIRE(cell.link.phase == Connection::Phase::Lost && cell.link.expiredAfter > wire::lease);
+    REQUIRE(cell.paused && !cell.available() && !cell.run(true) && cell.budget == 0);
+    REQUIRE(cell.state.step == stoppedAt);
+    cell.clock = seconds();
+    REQUIRE(cell.reset());
+    REQUIRE(wait([&] { return cell.connected() && cell.link.received; }));
+    REQUIRE(cell.state.step == 0 && cell.paused && cell.link.expiredAfter == 0);
     cell.suspend();
     REQUIRE(!cell.connected() && cell.paused);
 }

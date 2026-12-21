@@ -16,7 +16,7 @@ FPicoBodyFrame PicoBodyInput(bool bEnable) {
     FScopeLock Lock(&Gate);
     bRequested = bEnable;
     if (!bEnable || FPlatformTime::Seconds() - Updated > .20)
-        Latest.Mask = 0;
+        Latest = FPicoBodyFrame{};
     return Latest;
 }
 
@@ -33,7 +33,7 @@ class FPicoBodyModule final : public IModuleInterface, public IOpenXRExtensionPl
         Tracker = XR_NULL_HANDLE;
         RetryAt = 0;
         FScopeLock Lock(&Gate);
-        Latest.Mask = 0;
+        Latest = FPicoBodyFrame{};
     }
 
   public:
@@ -103,8 +103,12 @@ class FPicoBodyModule final : public IModuleInterface, public IOpenXRExtensionPl
         if (XR_SUCCEEDED(Locate(Tracker, &Query, &Output))) {
             constexpr int Index[] = {XR_BODY_JOINT_PELVIS_BD, XR_BODY_JOINT_LEFT_ANKLE_BD,
                                      XR_BODY_JOINT_RIGHT_ANKLE_BD};
+            // A last known pose may remain valid after tracking is lost. Require
+            // both tracked bits for each input independently, even if other
+            // joints in this body set are missing.
             constexpr auto Valid =
-                XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
+                XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT |
+                XR_SPACE_LOCATION_POSITION_TRACKED_BIT | XR_SPACE_LOCATION_ORIENTATION_TRACKED_BIT;
             for (int I = 0; I < 3; ++I) {
                 const auto& Joint = Joints[Index[I]];
                 if ((Joint.locationFlags & Valid) != Valid)

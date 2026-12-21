@@ -15,8 +15,8 @@ jobs:
         run: |
           python3.12 -m venv .venv
           . .venv/bin/activate
-          python -m pip install '.[newton,test]'
-          python -c 'import newton, warp, mujoco, pico_robot._kinematics'
+          python -m pip install '.[newton,test,author]'
+          python -c 'import newton, warp, mujoco, pico_robot._kinematics, embreex'
           pico-robot list
       - name: Check packs, standalone dynamics, host policies and a live native client
         run: |

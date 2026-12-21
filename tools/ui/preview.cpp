@@ -62,6 +62,8 @@ int main(int argc, char** argv) {
                            "robots", "control", "physics", "input",  "fixtures", "help"};
     for (bool english : {false, true}) {
         c.english = english;
+        c.host = false;
+        c.link.stop();
         for (int i = 0; i < int(Page::Hidden); ++i) {
             m.show(Page(i));
             if (m.editing()) {
@@ -76,6 +78,17 @@ int main(int argc, char** argv) {
                 return 4;
             }
             png(surface, folder / (names[i] + (english ? "-en" : "") + ".png"));
+        }
+        c.host = true;
+        c.link.stop(Connection::Phase::Lost);
+        c.link.expiredAfter = .263;
+        for (Page view : {Page::Dock, Page::Simulation}) {
+            m.show(view);
+            dashboard(c, m).paint(surface);
+            if (surface.missing)
+                return 4;
+            std::string id = view == Page::Dock ? "timeout" : "host";
+            png(surface, folder / (id + (english ? "-en" : "") + ".png"));
         }
     }
 }

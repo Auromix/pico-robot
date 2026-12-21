@@ -1,6 +1,10 @@
 #include "RobotView.h"
 #include "GameFramework/Actor.h"
+#include "Math/Float16.h"
+#include "Misc/CommandLine.h"
 #include "Misc/PackageName.h"
+#include "Misc/Parse.h"
+#include <algorithm>
 #include <picorobot/contact.hpp>
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
@@ -18,25 +22,46 @@ void Remove(TArray<UProceduralMeshComponent*>& Components) {
 FLinearColor RGB(uint8 R, uint8 G, uint8 B, uint8 A = 255) {
     return FLinearColor(float(R) / 255.f, float(G) / 255.f, float(B) / 255.f, float(A) / 255.f);
 }
+// UE's procedural proxy uploads each UV as two binary16 values. Store
+// the rounding error in a second pair and add it back in the vertex
+// shader before interpolation. Scaling by 2^10 keeps tiny errors normal.
+FVector2D SplitUV(FVector2D& UV) {
+    const FVector2D Source = UV;
+    UV.X = FFloat16(float(UV.X)).GetFloat();
+    UV.Y = FFloat16(float(UV.Y)).GetFloat();
+    return (Source - UV) * 1024.;
+}
 void BuildTangents(FTriangles& Mesh) {
+    // A fabric panel can have hundreds of shared vertices. Accumulate UV
+    // derivatives across an island before orthogonalising, as for the GLBs.
+    // Choosing the last face creates ridges when an adjacent triangle flips.
+    TArray<FVector> AlongU, AlongV;
+    AlongU.SetNumZeroed(Mesh.Vertices.Num());
+    AlongV.SetNumZeroed(Mesh.Vertices.Num());
     Mesh.Tangents.SetNum(Mesh.Vertices.Num());
     for (int32 J = 0; J < Mesh.Indices.Num(); J += 3) {
         auto A = Mesh.Indices[J], B = Mesh.Indices[J + 1], C = Mesh.Indices[J + 2];
         auto U = Mesh.UV[B] - Mesh.UV[A], V = Mesh.UV[C] - Mesh.UV[A];
         auto X = Mesh.Vertices[B] - Mesh.Vertices[A], Y = Mesh.Vertices[C] - Mesh.Vertices[A];
         double Det = U.X * V.Y - U.Y * V.X;
-        auto Tx = FMath::Abs(Det) > 1.e-10 ? (X * V.Y - Y * U.Y) / Det : X;
-        auto Ty = FMath::Abs(Det) > 1.e-10 ? (Y * U.X - X * V.X) / Det : Y;
+        if (FMath::Abs(Det) <= 1.e-10)
+            continue;
+        const FVector Tx = (X * V.Y - Y * U.Y) / Det;
+        const FVector Ty = (Y * U.X - X * V.X) / Det;
         for (int32 K : {A, B, C}) {
-            FVector N = Mesh.Normals[K];
-            FVector Tangent = (Tx - N * FVector::DotProduct(N, Tx)).GetSafeNormal();
-            if (Tangent.IsNearlyZero()) {
-                FVector Spare;
-                N.FindBestAxisVectors(Tangent, Spare);
-            }
-            Mesh.Tangents[K] = FProcMeshTangent(
-                Tangent, FVector::DotProduct(FVector::CrossProduct(N, Tangent), Ty) < 0);
+            AlongU[K] += Tx;
+            AlongV[K] += Ty;
         }
+    }
+    for (int32 K = 0; K < Mesh.Vertices.Num(); ++K) {
+        const FVector N = Mesh.Normals[K];
+        FVector Tangent = (AlongU[K] - N * FVector::DotProduct(N, AlongU[K])).GetSafeNormal();
+        if (Tangent.IsNearlyZero()) {
+            FVector Spare;
+            N.FindBestAxisVectors(Tangent, Spare);
+        }
+        Mesh.Tangents[K] = FProcMeshTangent(
+            Tangent, FVector::DotProduct(FVector::CrossProduct(N, Tangent), AlongV[K]) < 0);
     }
 }
 } // namespace
@@ -122,11 +147,21 @@ bool FBenchView::SetWorld(const pr::World& Value) {
         UE_LOG(LogTemp, Display, TEXT("PicoRobot illumination samples=%d"),
                int32(Lighting.cells.size()));
     }
+    Fixed.Reset();
     Remove(RoomParts);
     World = &Value;
+#if !UE_BUILD_SHIPPING
+    if (FParse::Param(FCommandLine::Get(), TEXT("PicoAllGeometry")))
+        Partitions = pr::Partitions{};
+    else
+#endif
+        Partitions.build(Mesh);
+    UE_LOG(LogTemp, Display, TEXT("PicoRobot opaque partitions=%d"), int32(Partitions.count()));
     Surfaces.Reset();
     Orientation = FLinearColor::Black;
     Objects.Init(nullptr, World->count);
+    Dressings.Reset();
+    Dressings.SetNum(World->count);
     TMap<int32, UProceduralMeshComponent*> Zones;
     TMap<FString, UMaterialInstanceDynamic*> Variants;
     auto* Transport = Texture(TEXT("irradiance"));
@@ -148,7 +183,11 @@ bool FBenchView::SetWorld(const pr::World& Value) {
             return false;
         ContactSurface->SetTextureParameterValue(TEXT("Footprints"), Map);
     }
-    int32 Detailed = 0;
+    bool bPrecise = true;
+#if WITH_EDITOR
+    bPrecise = !FParse::Param(FCommandLine::Get(), TEXT("PicoHalfUV"));
+#endif
+    int32 Detailed = 0, FineFaces = 0, IndirectFaces = 0;
     for (const auto& Part : Mesh.batches) {
         int32 Key = Part.item >= 0 ? Part.item : -1 - int32(Part.zone);
         auto*& C = Zones.FindOrAdd(Key);
@@ -157,11 +196,21 @@ bool FBenchView::SetWorld(const pr::World& Value) {
             RoomParts.Add(C);
             if (Key >= 0)
                 Objects[Key] = C;
+            else
+                Fixed.Add(C);
         }
         FString Tex = UTF8_TO_TCHAR(Part.texture.c_str());
         auto MaterialKey = FString::FromInt(int32(Part.kind)) + TEXT("/") + Tex;
-        auto*& Surface = Variants.FindOrAdd(MaterialKey);
         bool bFlat = Tex == TEXT("plain") || Tex == TEXT("light");
+        // A uniform metal factor frees UV2 for the material coordinates.
+        // Mixed finishes retain their original per-vertex properties.
+        const uint8 Metal = Part.vertices.front().color[3];
+        const bool bFine = bPrecise && !bFlat && Part.kind != 2 &&
+                           std::all_of(Part.vertices.begin(), Part.vertices.end(),
+                                       [Metal](const auto& V) { return V.color[3] == Metal; });
+        if (bFine)
+            MaterialKey += FString::Printf(TEXT("/%u"), unsigned(Metal));
+        auto*& Surface = Variants.FindOrAdd(MaterialKey);
         // Albedo-only atlases work for every pack. Relief and roughness form an optional pair.
         const auto SourcePath = FString::Printf(TEXT("/Game/EnvironmentTextures/%s/%s"), *Id, *Tex);
         bool bDetail = !bFlat && Part.kind != 2 &&
@@ -185,6 +234,10 @@ bool FBenchView::SetWorld(const pr::World& Value) {
                 Surface->SetVectorParameterValue(
                     TEXT("ScaleRGB"), FLinearColor(Part.gain[0], Part.gain[1], Part.gain[2], 1));
                 Surface->SetScalarParameterValue(TEXT("Bias"), Part.gain[3]);
+                Surface->SetVectorParameterValue(
+                    TEXT("SurfaceProfile"),
+                    bFine ? FLinearColor(Metal / 255.f, bDetail ? .27f : 0.f, 1.f, 1.f / 1024.f)
+                          : FLinearColor::Transparent);
                 Surface->SetTextureParameterValue(TEXT("Interior"), Interior);
                 if (Part.kind == 0)
                     Surface->SetTextureParameterValue(TEXT("Transport"), Transport);
@@ -204,14 +257,35 @@ bool FBenchView::SetWorld(const pr::World& Value) {
         for (auto& V : Part.vertices) {
             pr::Vec N{float(V.normal[0]), float(V.normal[1]), float(V.normal[2])};
             Batch.Add(V.p, N, RGB(V.color[0], V.color[1], V.color[2], V.rough), {V.uv[0], V.uv[1]});
-            Batch.LightUV.Add({V.uv[2], V.uv[3]});
+            if (Part.kind == 1) {
+                Batch.BodyXY.Add({V.p.x, V.p.y});
+                Batch.LightUV.Add({V.uv[2], V.p.z});
+            } else {
+                Batch.LightUV.Add({V.uv[2], V.uv[3]});
+            }
             Batch.Properties.Add({double(V.color[3]) / 255., bDetail ? .27 : 0.});
         }
         for (auto I : Part.indices)
             Batch.Indices.Add(int32(I));
         BuildTangents(Batch);
+        if (bFine) {
+            FineFaces += Batch.Indices.Num() / 3;
+            for (int32 J = 0; J < Batch.UV.Num(); ++J)
+                Batch.Properties[J] = SplitUV(Batch.UV[J]);
+        }
+        if (bPrecise && Part.kind == 0) {
+            // UV3 holds local contact coordinates on moving objects only.
+            IndirectFaces += Batch.Indices.Num() / 3;
+            Batch.BodyXY.Reserve(Batch.LightUV.Num());
+            for (auto& Texel : Batch.LightUV)
+                Batch.BodyXY.Add(SplitUV(Texel));
+        }
+        if (Key >= 0 && World->items[Key].decoration.match(Part.texture))
+            Dressings[Key].Sections.Add(C->GetNumSections());
         Batch.Set(C, C->GetNumSections(), Surface);
     }
+    UE_LOG(LogTemp, Display, TEXT("PicoRobot precision material=%d indirect=%d"), FineFaces,
+           IndirectFaces);
     UE_LOG(LogTemp, Display, TEXT("PicoRobot scene %s batches=%d meshes=%d faces=%d objects=%d"),
            *Id, int32(Mesh.batches.size()), RoomParts.Num(), int32(Mesh.triangles), Objects.Num());
     UE_LOG(LogTemp, Display, TEXT("PicoRobot textured materials=%d relief=%d footprints=%d"),
@@ -299,10 +373,14 @@ void FBenchView::UpdatePanel(const pr::Interactor& Op, double Now) {
                                 });
 }
 void FBenchView::Occlusion(const pr::Workcell& Cell) {
-    FTriangles Patches;
+    Patches.Reset();
     auto Stamp = [&](const pr::Stamp& Patch, int32 Index = 0) {
         if (Patch.opacity < .014f)
             return;
+        auto Gradient =
+            Patch.resting > 0 && bHasFootprints
+                ? pr::supportGradient(Patch, Lighting.sample(Patch.center + pr::up * .067f))
+                : pr::Vec{};
         int32 Base = Patches.Vertices.Num();
         for (int I = 0; I < 4; ++I) {
             float U = (I == 1 || I == 2) ? 1 : 0, V = I >= 2 ? 0 : 1;
@@ -310,6 +388,7 @@ void FBenchView::Occlusion(const pr::Workcell& Cell) {
                         FLinearColor(Patch.box, Patch.soft, bHasFootprints ? Patch.resting : 0,
                                      Patch.opacity),
                         {U, V});
+            Patches.Properties.Add({Gradient.x, Gradient.y});
             // Local V points along scene +Y. Atlas rows increase downwards.
             Patches.LightUV.Add({(Index % pr::supportGrid + U) / pr::supportGrid,
                                  (Index / pr::supportGrid + 1.0 - V) / pr::supportGrid});
@@ -333,17 +412,45 @@ void FBenchView::Occlusion(const pr::Workcell& Cell) {
     }
     if (!Config->rig->mountCount)
         Project({0, .562f, -.48f}, .73f, .68f, .32f, .57f);
-    Patches.Set(Contacts, 0, ContactSurface.Get());
+    Patches.Refresh(Contacts, ContactSurface.Get());
 }
-void FBenchView::Illuminate(UProceduralMeshComponent* Part, pr::Vec Position) {
+void FBenchView::Illuminate(UProceduralMeshComponent* Part, pr::Vec Position,
+                            pr::SupportPlane Plane) {
     // Quantise below display precision so settled objects do not dirty the render state.
-    auto Coeff = Lighting.sample(Position);
+    auto Light = Lighting.sample(Position);
+    std::array<float, 24> Coeff;
+    std::copy(Light.begin(), Light.end(), Coeff.begin());
+    std::copy(Plane.begin(), Plane.end(), Coeff.begin() + Light.size());
     for (float& Value : Coeff)
         Value = FMath::RoundToFloat(Value * 512.f) * (1.f / 512.f);
     Part->SetCustomPrimitiveDataFloatArray(
         0, TConstArrayView<float>(Coeff.data(), int32(Coeff.size())));
 }
-bool FBenchView::Render(const pr::Interactor& Op, double Now) {
+void FBenchView::UpdateVisibility(UProceduralMeshComponent* Part, const FDressing* Dressing) {
+    // Station space excludes the shared anchor. The section AABB covers
+    // real mesh vertices, including any trim outside its collision proxy.
+    // Flip only the section bit so the GPU buffers stay resident.
+    for (int32 I = 0; I < Part->GetNumSections(); ++I) {
+        auto* Section = Part->GetProcMeshSection(I);
+        if (!Section || !Section->SectionLocalBox.IsValid)
+            continue;
+        const auto Box = Section->SectionLocalBox.TransformBy(Part->GetRelativeTransform());
+        const bool bRemoved = Dressing && Dressing->bDetached && Dressing->Sections.Contains(I);
+        const bool bVisible = !bRemoved && !Partitions.hides({Metres(Box.Min), Metres(Box.Max)});
+        if (bVisible != Section->bSectionVisible)
+            Part->SetMeshSectionVisible(I, bVisible);
+    }
+}
+#if WITH_EDITOR
+bool FBenchView::MaterialsCompiling() const {
+    for (auto* M : {Shell.Get(), RigTemplate.Get(), Prop.Get(), Source.Get(), Glow.Get(),
+                    Shadow.Get(), PanelTemplate.Get()})
+        if (M->IsCompiling())
+            return true;
+    return false;
+}
+#endif
+bool FBenchView::Render(const pr::Interactor& Op, double Now, pr::Vec ViewPosition) {
     auto& Cell = Op.cell;
     Anchor->SetRelativeTransform(Local(Op.origin));
     const bool bNewRoom = World != &Cell.world();
@@ -354,8 +461,7 @@ bool FBenchView::Render(const pr::Interactor& Op, double Now) {
     if (bNewRig && !SetRobot(Cell.robot()))
         return false;
 #if WITH_EDITOR
-    // On first use after an authoring build, the Mac editor can still be
-    // compiling materials and normal maps. Never present those placeholders.
+    // Finish the loaded textures. First-use shader jobs can follow the first draw.
     if (bNewRoom)
         FAssetCompilingManager::Get().FinishAllCompilation();
 #endif
@@ -366,31 +472,51 @@ bool FBenchView::Render(const pr::Interactor& Op, double Now) {
             M->SetVectorParameterValue(TEXT("Room"), Value);
         Orientation = Value;
     }
+    const bool bRecheck = Partitions.update(ViewPosition);
+    if (bRecheck) {
+        for (auto* Piece : Fixed)
+            UpdateVisibility(Piece);
+    }
+    if (bRecheck || bNewRig)
+        UpdateVisibility(Stand);
     pr::nodeTransforms(*Config, Cell.state, Links);
     for (int32 I = 0; I < Bindings.Num(); ++I) {
         const auto& T = Links[Bindings[I]];
         auto Transform = Local(T);
-        if (bNewRig || !Segments[I]->GetRelativeTransform().Equals(Transform, .00001)) {
+        const bool bChanged =
+            bNewRig || !Segments[I]->GetRelativeTransform().Equals(Transform, .00001);
+        if (bChanged) {
             Segments[I]->SetRelativeTransform(Transform);
             Illuminate(Segments[I], T.p);
             bMoved = true;
         }
+        if (bChanged || bRecheck)
+            UpdateVisibility(Segments[I]);
     }
     for (int32 I = 0; I < Objects.Num(); ++I) {
         auto T = Cell.itemPose(I);
         auto Transform = Local(T);
-        if (bNewRoom || !Objects[I]->GetRelativeTransform().Equals(Transform, .00001)) {
+        const bool bChanged =
+            bNewRoom || !Objects[I]->GetRelativeTransform().Equals(Transform, .00001);
+        if (bChanged) {
             Objects[I]->SetRelativeTransform(Transform);
-            Illuminate(Objects[I], T.p + pr::up * FMath::Min(.097f, .31f * World->items[I].size.z));
+            Illuminate(Objects[I], T.p + pr::up * FMath::Min(.097f, .31f * World->items[I].size.z),
+                       pr::supportPlane(*World, World->items[I], T));
             bMoved |= World->items[I].movable();
         }
+        FDressing& Dressing = Dressings[I];
+        const bool bDetached = Cell.detached(I);
+        if (bChanged || bRecheck || Dressing.bDetached != bDetached) {
+            Dressing.bDetached = bDetached;
+            UpdateVisibility(Objects[I], &Dressing);
+        }
     }
-    pr::Scene Overlay;
+    Overlay.parts.clear();
     Overlay.overlay(Op);
-    FTriangles Extras;
+    Extras.Reset();
     for (const auto& Part : Overlay.parts)
         Extras.Append(Part, Primitives[size_t(Part.shape)]);
-    Extras.Set(Feedback, 0, Glow.Get());
+    Extras.Refresh(Feedback, Glow.Get());
     if (bMoved)
         Occlusion(Cell);
     UpdatePanel(Op, Now);

@@ -48,7 +48,11 @@ def partitions(d):
     for x in [1, 4.5, 8.5, 12.9]:
         wall(x, -5.7, 0.136, 4.4)
     for y, openings, end in [
-        (-3.5, [(-0.94, 0.22), (1.79, 3.22), (5.5, 6.82), (9.07, 10.37), (13.12, 14.38)], 17),
+        (
+            -3.5,
+            [(-0.94, 0.22), (1.79, 3.22), (5.5, 6.82), (9.07, 10.37), (13.12, 14.38)],
+            17,
+        ),
         (-2.1, [(1.26, 3.64), (9.96, 11.06), (13.08, 14.37)], 17),
     ]:
         start = -3
@@ -88,7 +92,16 @@ def partitions(d):
             d.box("stone", mid, y - 0.05 * side, floor + 0.012, width, 0.26, 0.024, 0.004)
             n = math.ceil(width / 1.59)
             for i in range(n + 1):
-                d.box("bronze", left + width * i / n, y, z, 0.047, 0.082, 1.95 - floor, 0.004)
+                d.box(
+                    "bronze",
+                    left + width * i / n,
+                    y,
+                    z,
+                    0.047,
+                    0.082,
+                    1.95 - floor,
+                    0.004,
+                )
             for level in [1.94, floor + 0.025]:
                 d.box("bronze", mid, y, level, width, 0.081, 0.034, 0.003)
             if left > 10 and left < 12.1:
@@ -133,7 +146,16 @@ def partitions(d):
                         )
                     )
             for k in [-1, 1]:
-                d.box("bronze", mid + k * (width / 2 - 0.021), y, 0.62, 0.05, 0.104, 2.714, 0.003)
+                d.box(
+                    "bronze",
+                    mid + k * (width / 2 - 0.021),
+                    y,
+                    0.62,
+                    0.05,
+                    0.104,
+                    2.714,
+                    0.003,
+                )
             for dz in (floor + 0.019, floor + 0.034):
                 d.box("bronze", mid, y - 0.087 * side, dz, width, 0.017, 0.009, 0.001)
             d.box(
@@ -203,20 +225,49 @@ def seating(d, x, y, yaw, k=1, chair="tan"):
     for i in [-1, 1]:
         for j in [-1, 1]:
             d.rod(
-                "nut", p(i * 0.216, j * 0.215, 0.014), p(i * 0.174, j * 0.166, 0.446), 0.018 * k, 10
+                "nut",
+                p(i * 0.216, j * 0.215, 0.014),
+                p(i * 0.174, j * 0.166, 0.446),
+                0.018 * k,
+                10,
             )
             d.disk("bronze", *p(i * 0.216, j * 0.215, 0.011), 0.0189 * k, 0.021 * k, 12)
             d.disk("rubber", *p(i * 0.216, j * 0.215, 0.0024), 0.016 * k, 0.0048 * k, 10)
         d.rod("nut", p(i * 0.174, 0.178, 0.437), p(i * 0.184, 0.201, 0.698), 0.017 * k)
     d.box("nut", *p(0, 0, 0.418), 0.49 * k, 0.476 * k, 0.046 * k, 0.021 * k, yaw)
-    d.cushion(chair, *p(0, 0, 0.462), 0.514 * k, 0.49 * k, 0.084 * k, 0.039 * k, yaw, solid=True)
+    d.cushion(
+        chair,
+        *p(0, 0, 0.462),
+        0.514 * k,
+        0.49 * k,
+        0.084 * k,
+        0.039 * k,
+        yaw,
+        solid=True,
+    )
     for shape, shade in [
         ("bend", chair),
         ("chair_seam", "leather_edge" if chair == "tan" else "forest"),
     ]:
-        d.add(Form(shape, shade, p(0, 0, 0.729), (0.596 * k, 0.241 * k, 0.244 * k), (0, 0, yaw)))
+        d.add(
+            Form(
+                shape,
+                shade,
+                p(0, 0, 0.729),
+                (0.596 * k, 0.241 * k, 0.244 * k),
+                (0, 0, yaw),
+            )
+        )
     for i in [-1, 1]:
-        d.oval("gold", *p(i * 0.183, 0.24, 0.681), 0.016 * k, 0.017 * k, 0.016 * k, yaw, n=10)
+        d.oval(
+            "gold",
+            *p(i * 0.183, 0.24, 0.681),
+            0.016 * k,
+            0.017 * k,
+            0.016 * k,
+            yaw,
+            n=10,
+        )
         d.rod("walnut", p(0.19 * i, -0.16, 0.33), p(0.19 * i, 0.165, 0.33), 0.013 * k, 8)
     d.rod("walnut", p(-0.195, 0.167, 0.34), p(0.195, 0.167, 0.34), 0.019 * k, 8)
     d.solid.append(
@@ -289,7 +340,11 @@ def kitchen(d):
     for y, b in [(1.59, 0.762), (3.1665, 1.065)]:
         d.box("stone", -2.607, y, 0.052, 0.421, b, 0.046, 0.003, solid=True)
     d.solid.append(
-        {"center": (-2.607, 2.304, -0.036), "size": (0.42, 0.665, 0.009), "shape": "box"}
+        {
+            "center": (-2.607, 2.304, -0.036),
+            "size": (0.42, 0.665, 0.009),
+            "shape": "box",
+        }
     )
     for i in range(5):
         d.box("oak", -2.318, 1.471 + 0.4911 * i, -0.365, 0.026, 0.484, 0.764, 0.004)
@@ -299,8 +354,11 @@ def kitchen(d):
     d.pot(-2.61, 3.39, 0.075, 0.474, "chalk", 11)
     # Dining, woven seats and turned wood pedestals.
     d.group = "Dining"
+    d.mark("dining_set/top")
     d.box("oak", 0, 2.68, -0.081, 2.145, 1.003, 0.072, 0.035, solid=True)
+    chair_number = 0
     for x in [-0.617, 0.617]:
+        d.mark("dining_set/left_pedestal" if x < 0 else "dining_set/right_pedestal")
         d.lathe(
             "nut",
             x,
@@ -326,9 +384,14 @@ def kitchen(d):
             }
         )
         for y, t in [(3.424, 0), (1.962, math.pi)]:
+            chair_number += 1
+            d.mark(f"dining_set/dining_chair_{chair_number}")
             seating(d, x, y, t, 0.952)
     for i in [-1, 1]:
+        chair_number += 1
+        d.mark(f"dining_set/dining_chair_{chair_number}")
         seating(d, 1.307 * i, 2.68, -A * i)
+    d.mark()
     d.pendant(0.083, 2.68, 1.294, 0.447)
     d.lathe(
         "jade",
@@ -354,7 +417,16 @@ def kitchen(d):
         h = d.rng.uniform(0.408, 0.712)
         x, y = 0.585 + 0.194 * math.cos(t), 2.699 + 0.194 * math.sin(t)
         d.rod("stem", (0.585, 2.699, 0.22), (x, y, h), 0.003)
-        d.add(Form("leaf", "ivy", (x, y, h), (0.139, 0.073, 0.046), (0.28, -0.372, t), data=(h,)))
+        d.add(
+            Form(
+                "leaf",
+                "ivy",
+                (x, y, h),
+                (0.139, 0.073, 0.046),
+                (0.28, -0.372, t),
+                data=(h,),
+            )
+        )
         for frac, j in [(0.43, -1), (0.67, 1)]:
             d.add(
                 Form(
@@ -407,25 +479,47 @@ def bedroom(d, x, y, face, style, width):
     f = face
     k = 0 if f > 0 else math.pi
     d.box("weave", x, y - f * 0.442, -0.79, width + 0.917, 2.192, 0.019, 0.008)
+    model = {"Suite": "primary_bed", "Guest": "guest_bed", "Playroom": "single_bed"}[d.group]
+    d.mark(model + "/bedstead")
+    # Foot-end glides sit on the rug. At the head they reach the timber floor.
+    for s in [-1, 1]:
+        for dy, floor in [(-0.832, -0.7805), (0.861, F)]:
+            top = -0.763
+            d.disk(
+                "rubber",
+                x + 0.383 * width * s,
+                y + f * dy,
+                (top + floor) * 0.5,
+                0.043,
+                top - floor,
+                16,
+            )
     d.box("nut", x, y, -0.595, width + 0.082, 2.15, 0.348, 0.059, solid=True)
+    d.mark(model + "/mattress")
     d.box("chalk", x, y, -0.388, width + 0.018, 2.071, 0.255, 0.106, solid=True)
     d.box("linen", x, y - f * 0.346, -0.283, width - 0.036, 1.355, 0.288, 0.121)
-    craft.throw(d, x, y, width, face, style)
-    for s in [-1, 1]:
-        d.cushion(
-            "chalk",
-            x + s * 0.232 * width,
-            y + f * 0.591,
-            -0.125,
-            0.43 * width,
-            0.518,
-            0.189,
-            0.091,
-            yaw=s * 0.051,
-            tilt=f * 0.14,
-        )
-        d.pillow("linen", x + s * 0.236 * width, y + f * 0.689, -0.011, k + s * 0.129, 0.861)
-        d.pillow(style, x + s * 0.266 * width, y + f * 0.452, -0.036, k - s * 0.094, 0.722)
+    craft.throw(d, x, y, width, face, style, model)
+    for i, s in enumerate([-1, 1], 1):
+        d.mark(f"{model}/sleep_pillow_{i}")
+        # The case lies directly on the mattress. The embroidered end
+        # points outwards, clear of the other pillow in the pair.
+        detail = (d.rng.random(), s < 0)
+        for kind, surface in (("case", "percale"), ("casework", "linen")):
+            d.add(
+                Form(
+                    kind,
+                    surface,
+                    (x + s * 0.232 * width, y + f * 0.698, -0.1635),
+                    (0.43 * width, 0.518, 0.194),
+                    (0, 0, s * 0.051),
+                    data=detail,
+                )
+            )
+        d.mark(f"{model}/linen_sham_{i}")
+        d.pillow("linen", x + s * 0.236 * width, y + f * 0.751, 0.114, k + s * 0.105, 0.861)
+        d.mark(f"{model}/accent_{i}")
+        d.pillow(style, x + s * 0.245 * width, y + f * 0.479, 0.061, k - s * 0.092, 0.722)
+    d.mark(model + "/headboard")
     d.box("oak", x, y + f * 1.154, -0.205, width + 0.397, 0.156, 1.127, 0.045, solid=True)
     for j in range(6):
         d.box(
@@ -438,6 +532,7 @@ def bedroom(d, x, y, face, style, width):
             0.832,
             0.038,
         )
+    d.mark()
     d.box("nut", x, y + f * 1.277, 0.55, width + 0.48, 0.108, 2.692, 0.007, solid=True)
     d.box("pale", x, y + f * 1.204, 0.55, width + 0.447, 0.058, 2.688, 0.007)
     d.picture(x, y + f * 1.176, 0.954, 1.478, 0.853, sign=f)
@@ -510,7 +605,7 @@ def rooms(d):
     bindery.textured(
         d, (10, -6.19, -0.782), (2.337, 2.198), (6, 6, 1018, 1018), tilt=0, yaw=math.pi
     )
-    bedroom(d, 11.953, -6.212, -1, "honey", 1.14)
+    bedroom(d, 11.953, -6.212, -1, "ochre", 1.14)
     d.box("oak", 11.57, -3.808, -0.352, 2.316, 0.421, 0.899, 0.013, solid=True)
     for i, m in enumerate(["clay", "linen", "honey", "forest"]):
         d.box(m, 10.734 + 0.562 * i, -4.03, -0.36, 0.546, 0.045, 0.779, 0.008)
@@ -645,11 +740,24 @@ def outlook(d):
     d.box("nut", -2.872, 2.452, 1.142, 0.141, 2.27, 0.051, 0.006)
     d.box("light", -2.812, 2.452, 1.114, 0.013, 2.222, 0.01, 0.004)
     for i in range(5):
-        d.disk("terra" if i % 2 else "jade", -2.839, 1.484 + 0.146 * i, 1.242, 0.061, 0.151, 18)
+        d.disk(
+            "terra" if i % 2 else "jade",
+            -2.839,
+            1.484 + 0.146 * i,
+            1.242,
+            0.061,
+            0.151,
+            18,
+        )
         d.disk("nut", -2.839, 1.484 + 0.146 * i, 1.329, 0.062, 0.023, 18)
     d.box("bronze", -2.886, 2.454, 0.854, 0.031, 1.787, 0.018, 0.006)
     for j in range(4):
-        d.rod("nut", (-2.848, 2.864 + 0.121 * j, 0.846), (-2.848, 2.864 + 0.121 * j, 0.606), 0.013)
+        d.rod(
+            "nut",
+            (-2.848, 2.864 + 0.121 * j, 0.846),
+            (-2.848, 2.864 + 0.121 * j, 0.606),
+            0.013,
+        )
         d.oval("oak", -2.848, 2.864 + 0.121 * j, 0.548, 0.041, 0.083, 0.161)
 
 

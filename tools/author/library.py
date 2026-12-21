@@ -37,14 +37,14 @@ class Section:
     faces: np.ndarray
 
 
-def unpack(data, world):
+def batches(data, world):
+    """Read PRS1 sections in draw order, including the fixed architecture."""
     if len(data) < HEADER.size:
         raise ValueError("Incomplete scene header")
     magic, mark, count = HEADER.unpack_from(data)
     if (magic, mark) != (b"PRS1", world["fingerprint"].encode()) or not 0 < count <= 4096:
         raise ValueError("Scene and geometry do not match")
     pos = HEADER.size
-    pieces = defaultdict(list)
     for _ in range(count):
         if pos + BATCH.size > len(data):
             raise ValueError("Incomplete scene section")
@@ -66,16 +66,23 @@ def unpack(data, world):
         pos += nv * VERTEX.itemsize
         faces = np.frombuffer(data, "<u4", ni, pos).reshape(-1, 3)
         pos += ni * 4
-        if index < 0:
-            continue
         if (
             faces.max() >= nv
             or not np.isfinite(vertices["p"]).all()
             or not np.isfinite(vertices["uv"]).all()
         ):
             raise ValueError("Invalid prop mesh")
-        pieces[index].append(Section(name, tuple(gain), vertices, faces))
-    if pos != len(data) or len(pieces) != len(world["instances"]):
+        yield index, Section(name, tuple(gain), vertices, faces)
+    if pos != len(data):
+        raise ValueError("Incomplete prop mesh")
+
+
+def unpack(data, world):
+    pieces = defaultdict(list)
+    for index, section in batches(data, world):
+        if index >= 0:
+            pieces[index].append(section)
+    if len(pieces) != len(world["instances"]):
         raise ValueError("Incomplete prop mesh")
     return pieces
 
@@ -254,7 +261,7 @@ class ObjectFile:
         self.doc["materials"].append(mat)
         return mat
 
-    def append(self, part):
+    def append(self, part, *, cavity=True):
         v = part.vertices
         props = np.column_stack((v["color"], v["rough"]))
         ids, subset = np.unique(props, axis=0, return_inverse=True)
@@ -278,9 +285,9 @@ class ObjectFile:
                     attrs["TANGENT"] = self.accessor(
                         tangents(xyz, normals, coords, index.reshape(-1, 3))
                     )
-            if part.surface != "light":
-                cavity = 0.16 + 0.84 * selected["uv"][:, 2:] ** 2
-                attrs["COLOR_0"] = self.accessor(np.repeat(cavity[:, :1], 3, axis=1))
+            if cavity and part.surface != "light":
+                accessibility = 0.16 + 0.84 * selected["uv"][:, 2:] ** 2
+                attrs["COLOR_0"] = self.accessor(np.repeat(accessibility[:, :1], 3, axis=1))
             self.primitives.append(
                 {
                     "attributes": attrs,
@@ -311,40 +318,59 @@ class ObjectFile:
         )
 
 
+def group_instances(world, groups):
+    """Only collapse instances with identical local geometry and library data."""
+    libraries = {}
+    result = {}
+    for index, item in enumerate(world["instances"]):
+        key = item["asset"]
+        namespace, asset = key.split("/")
+        if not IDENT.fullmatch(namespace) or not IDENT.fullmatch(asset):
+            raise ValueError("Expected library/asset identifier")
+        if namespace not in libraries:
+            libraries[namespace] = json.loads((ROOT / "assets" / f"{namespace}.json").read_text())
+        spec = libraries[namespace]["assets"][asset]
+        if any(item.get(k) != value for k, value in spec.items()):
+            raise ValueError("Rebuild scene before exporting " + key)
+        if key in result:
+            _, originals, ids = result[key]
+            if len(originals) != len(groups[index]) or not all(
+                a.surface == b.surface
+                and a.gain == b.gain
+                and np.array_equal(a.vertices, b.vertices)
+                and np.array_equal(a.faces, b.faces)
+                for a, b in zip(originals, groups[index], strict=True)
+            ):
+                raise ValueError(f"Conflicting meshes for {key} in {ids[0]} and {item['id']}")
+            ids.append(item["id"])
+        else:
+            result[key] = (spec, groups[index], [item["id"]])
+    return result
+
+
 def build(slug, output):
     if not IDENT.fullmatch(slug):
         raise ValueError("Expected scene ID")
     world = json.loads((ROOT / "host/pico_robot/worlds.json").read_text())[slug]
     folder = ROOT / "scenes" / slug
     groups = unpack((folder / "model.prscene").read_bytes(), world)
+    assets = group_instances(world, groups)
     output.mkdir(exist_ok=True, parents=True)
     models = {}
-    libraries = {}
-    for index, item in enumerate(world["instances"]):
-        key = item["asset"]
+    for key, (spec, parts, ids) in assets.items():
         namespace, asset = key.split("/")
-        if not IDENT.fullmatch(namespace) or not IDENT.fullmatch(asset):
-            raise ValueError("Expected library/asset identifier")
-        if key in models:
-            models[key]["instances"].append(item["id"])
-            continue
-        if namespace not in libraries:
-            libraries[namespace] = json.loads((ROOT / "assets" / f"{namespace}.json").read_text())
-        spec = libraries[namespace]["assets"][asset]
-        if any(item.get(k) != value for k, value in spec.items()):
-            raise ValueError("Rebuild scene before exporting " + key)
         model = ObjectFile(folder, key, spec)
-        for part in groups[index]:
+        for part in parts:
             model.append(part)
         raw = model.serialize()
         name = f"{namespace}-{asset}.glb"
         (output / name).write_bytes(raw)
         models[key] = {
             "file": name,
-            "instances": [item["id"]],
+            "instances": ids,
             "bytes": len(raw),
             "sha256": hashlib.sha256(raw).hexdigest(),
-            "triangles": sum(len(x.faces) for x in groups[index]),
+            "triangles": sum(len(x.faces) for x in parts),
             "physics": spec,
         }
         print(key, models[key]["triangles"], len(raw), flush=True)

@@ -15,6 +15,7 @@ from mathutils import Euler, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from palette import COLOURS, TEXTURES, linear, physical, texture
+from turned import stone_net
 
 root = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser()
@@ -92,6 +93,7 @@ def lathe(bm, profile, steps):
             vs = list(dict.fromkeys([a[i - 1], a[i], b[i], b[i - 1]]))
             if len(vs) >= 3:
                 bm.faces.new(vs)
+    return {v: i for i, ring in enumerate(rows) for v in ring}
 
 
 def mesh(part):
@@ -121,7 +123,8 @@ def mesh(part):
             center = vertex(0.5, 0.5)
             edge = [
                 vertex(
-                    0.5 + 0.5 * math.cos(j * math.pi / 24), 0.5 + 0.5 * math.sin(j * math.pi / 24)
+                    0.5 + 0.5 * math.cos(j * math.pi / 24),
+                    0.5 + 0.5 * math.sin(j * math.pi / 24),
                 )
                 for j in range(48)
             ]
@@ -158,7 +161,12 @@ def mesh(part):
 
             for i in range(48):
                 for z0, z1 in [(-54, -6), (-6, 0.55), (0.55, 8), (8, 36), (36, 101)]:
-                    a, b, c, d = point(i, z0), point(i + 1, z0), point(i + 1, z1), point(i, z1)
+                    a, b, c, d = (
+                        point(i, z0),
+                        point(i + 1, z0),
+                        point(i + 1, z1),
+                        point(i, z1),
+                    )
                     result.extend([(a, b, c), (a, c, d)])
         return result
     if part["kind"] not in ("box", "sphere", "beam", "cylinder", "lathe"):
@@ -182,7 +190,12 @@ def mesh(part):
             if part["data"]:
                 segments = part["data"][0]
             bmesh.ops.bevel(
-                bm, geom=bm.edges[:], offset=bevel, segments=segments, profile=0.5, affect="EDGES"
+                bm,
+                geom=bm.edges[:],
+                offset=bevel,
+                segments=segments,
+                profile=0.5,
+                affect="EDGES",
             )
         else:
             bevel = 0
@@ -195,14 +208,22 @@ def mesh(part):
             )
         n = part["data"][-1]
         bmesh.ops.create_cone(
-            bm, cap_ends=True, cap_tris=False, segments=n, radius1=a / 2, radius2=b / 2, depth=h
+            bm,
+            cap_ends=True,
+            cap_tris=False,
+            segments=n,
+            radius1=a / 2,
+            radius2=b / 2,
+            depth=h,
         )
     elif kind == "sphere":
         n = part["data"][0]
         bmesh.ops.create_uvsphere(bm, u_segments=n, v_segments=max(n // 2, 4), radius=0.5)
         bmesh.ops.scale(bm, vec=(a, b, h), verts=bm.verts[:])
     elif kind == "lathe":
-        lathe(bm, *part["data"])
+        rings = lathe(bm, *part["data"])
+        if part["material"] == "stone":
+            _, radial_scale = stone_net(part["data"][0])
     else:
         raise ValueError(kind)
     bm.normal_update()
@@ -256,15 +277,23 @@ def mesh(part):
             if kind in ("lathe", "cylinder") and axis != 2 and tex:
                 a0 = math.atan2(face.verts[0].co.y, face.verts[0].co.x)
                 theta = a0 + math.remainder(math.atan2(co.y, co.x) - a0, 2 * math.pi)
-                uv = (theta * scale / (2 * math.pi) * max(1, round(a * math.pi / scale)), co.z)
-            if kind == "lathe" and tex in ("Marble001", "Travertine006"):
-                uv = (co.x, co.y)
+                uv = (
+                    theta * scale / (2 * math.pi) * max(1, round(a * math.pi / scale)),
+                    co.z,
+                )
+            if kind == "lathe" and part["material"] == "stone":
+                ratio = radial_scale[rings[v]]
+                uv = (co.x * ratio, co.y * ratio)
             if tex:
                 uv = (uv[0] / scale + offset[0] % 1, uv[1] / scale + offset[1] % 1)
             else:
                 uv = (0.0, 0.0)
             row.append((*p, *n, *uv))
-        result.append(row)
+        # Triangulation can reorder output faces between Blender runs. Preserve
+        # winding, start at a canonical corner and sort inside this form only.
+        first = row.index(min(row))
+        result.append(row[first:] + row[:first])
+    result.sort()
     closed = all(e.is_manifold for e in bm.edges)
     bm.free()
     if not closed or not result:
@@ -366,7 +395,12 @@ def material(name):
             variance.location = (-475, -669)
             graph.links.new(rough_tex.outputs[0], variance.inputs[0])
             graph.links.new(variance.outputs[0], principled.inputs["Roughness"])
-        if tex in ("rough_linen", "poly_wool_herringbone", "wool_boucle", "hessian_380"):
+        if tex in (
+            "rough_linen",
+            "poly_wool_herringbone",
+            "wool_boucle",
+            "hessian_380",
+        ):
             principled.inputs["Sheen Weight"].default_value = 0.245
             principled.inputs["Sheen Roughness"].default_value = 0.572
         bump = graph.nodes.new("ShaderNodeBump")
@@ -399,8 +433,12 @@ def build():
     sections = []
     total = 0
     arrays = {}
+    counts = {}
     for i, ((area, index, name), parts) in enumerate(groups.items()):
-        data = np.array([tri for part in parts for tri in mesh(part)], np.float32)
+        triangles = [list(mesh(part)) for part in parts]
+        counts[f"m{i}"] = [len(block) for block in triangles]
+        data = np.array([tri for block in triangles for tri in block], np.float32)
+        del triangles
         if not np.isfinite(data).all():
             raise ValueError("Invalid geometry")
         rows = data.reshape(-1, 8)
@@ -409,8 +447,18 @@ def build():
         arrays[key] = unique
         arrays[key + "_i"] = indices.reshape(-1, 3).astype("uint32")
         sections.append(
-            {"group": area, "index": index, "material": name, "key": key, "triangles": len(data)}
+            {
+                "group": area,
+                "index": index,
+                "material": name,
+                "key": key,
+                "triangles": len(data),
+            }
         )
+        if index < 0 and name.endswith("_welt"):
+            sections[-1]["light_from"] = name.removesuffix("_welt")
+            if name == "rust_welt":
+                sections[-1]["cord_radius"] = 0.0032
         total += len(data)
         # Weld positions, keeping UV seams and explicit normals in the corner domain.
         verts, idx = np.unique(rows[:, :3], return_inverse=True, axis=0)
@@ -435,6 +483,7 @@ def build():
             ob.rotation_euler.z = item["yaw"]
     print("Triangles", total, flush=True)
     np.savez(out / "geometry.npz", **arrays)
+    (out / "faces.json").write_text(json.dumps(counts))
     (out / "geometry.json").write_text(
         json.dumps(
             {
@@ -515,6 +564,8 @@ def main():
         ("rangefinder", (7.327, 1.807, -0.192), (7.437, 2.222, -0.419), 62),
         ("grain", (0.47, -0.515, 0.183), (0.285, -0.059, 0.033), 66),
         ("reading", (3.062, 0.379, 0.219), (4.162, 1.656, -0.17), 32),
+        ("binding", (5.995, 0.626, 0.471), (5.327, 1.66, -0.291), 40),
+        ("petals", (7.923, 1.019, 0.237), (8.796, 2.069, -0.106), 36),
         ("clock", (14.005, 2.983, 0.022), (13.638, 3.36, -0.171), 48),
         ("touch", (0.197, -0.621, 0.253), (0.024, -0.064, 0.036), 40),
         ("island", (0.022, -1.673, 0.71), (-0.081, 0.551, 0.243), 18.7),
@@ -528,6 +579,7 @@ def main():
         ("playroom", (8.945, -3.876, 0.62), (10.635, -6.118, -0.081), 19),
         ("entrance", (2.216, -3.778, 0.69), (2.634, -6.639, 0.071), 19),
         ("guest", (13.581, -4.028, 0.718), (15.149, -6.456, 0.101), 19),
+        ("fold", (14.129, -4.517, 0.428), (14.805, -5.292, -0.115), 35),
         ("laundry", (0.219, -4.376, 0.761), (-0.871, -6.61, 0.032), 19),
         ("kitchen", (1.624, 1.289, 0.734), (-1.852, 0.066, 0.14), 19),
     ]:

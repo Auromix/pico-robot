@@ -91,7 +91,11 @@ inline Placement place(const World& w, int i, int area, float x, float y, float 
     return {area, {{x, y, z}, Quat::axis(up, yaw)}, yaw};
 }
 inline std::string encode(const World& w, const Layout& layout) {
-    std::string s = std::string("PRL1 ") + std::string(w.fingerprint);
+    // Keep old layouts byte compatible until an optional dressing is removed.
+    bool extras = false;
+    for (int i = 0; i < w.count; ++i)
+        extras |= w.items[i].movable() && layout[i].detached;
+    std::string s = std::string(extras ? "PRL2 " : "PRL1 ") + std::string(w.fingerprint);
     for (int i = 0; i < w.count; ++i) {
         if (!w.items[i].movable())
             continue;
@@ -100,6 +104,8 @@ inline std::string encode(const World& w, const Layout& layout) {
         wire::add(s, row.pose.p.x);
         wire::add(s, row.pose.p.y);
         wire::add(s, row.yaw);
+        if (extras)
+            s += row.detached ? " 1" : " 0";
     }
     return s;
 }
@@ -107,7 +113,8 @@ inline bool decode(const World& w, const std::string& s, Layout& dest) {
     if (s.empty() || s.size() > 16384 || s.find('\0') != std::string::npos)
         return false;
     wire::Tokens t(s.c_str());
-    if (t.token() != "PRL1" || t.token() != w.fingerprint)
+    auto format = t.token();
+    if ((format != "PRL1" && format != "PRL2") || t.token() != w.fingerprint)
         return false;
     Layout next = initial(w);
     for (int i = 0; i < w.count; ++i) {
@@ -120,6 +127,12 @@ inline bool decode(const World& w, const std::string& s, Layout& dest) {
             return false;
         float x = t.real(-150, 150), y = t.real(-150, 150), yaw = t.real(-3.15f, 3.15f);
         next[i] = place(w, i, int(a), x, y, yaw);
+        if (format == "PRL2") {
+            auto flag = t.token();
+            if (flag != "0" && (flag != "1" || !w.items[i].decoration.exists()))
+                return false;
+            next[i].detached = flag == "1";
+        }
     }
     if (!t.done())
         return false;
@@ -176,10 +189,20 @@ class Editor {
         cancelMove();
         return true;
     }
+    bool toggleDecoration(const World& w) {
+        if (!editing || selected < 0 || selected >= w.count ||
+            !w.items[selected].decoration.exists())
+            return false;
+        cancelMove();
+        checkpoint();
+        draft[selected].detached = !draft[selected].detached;
+        return true;
+    }
     bool propose(const World& w, int area, Vec p, float yaw) {
         if (!editing || selected < 0 || area < 0 || area >= w.stops)
             return false;
         candidate = place(w, selected, area, p.x, p.y, yaw);
+        candidate.detached = draft[selected].detached;
         preview = true;
         invalid = !fits(w, draft, selected, candidate);
         return !invalid;

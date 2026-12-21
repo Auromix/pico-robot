@@ -89,3 +89,31 @@ def test_camera_glb_contains_mesh_textures_and_collision_parameters():
     glb = np.concatenate(positions)
     assert np.allclose(np.ptp(glb, axis=0), np.ptp(scene_xyz, axis=0)[[0, 2, 1]])
     assert abs(glb[:, 1].min() + spec["size"][2] / 2) < 0.00025
+
+
+def test_shared_models_keep_instance_ids_and_reject_a_variant():
+    world = json.loads((ROOT / "host/pico_robot/worlds.json").read_text())["cloud_home"]
+    groups = lib.unpack((ROOT / "scenes/cloud_home/model.prscene").read_bytes(), world)
+    merged = lib.group_instances(world, groups)
+    key = "household/drawer"
+    drawers = [i for i, inst in enumerate(world["instances"]) if inst["asset"] == key]
+    assert len(drawers) > 1
+    assert merged[key][2] == [world["instances"][i]["id"] for i in drawers]
+    assert sum(len(ids) for _, _, ids in merged.values()) == len(world["instances"])
+    i = drawers[-1]
+    piece = groups[i][0]
+    piece.vertices = piece.vertices.copy()
+    for name in ("p", "n", "uv", "rough", "color"):
+        field = piece.vertices[name]
+        original = field.copy()
+        field.flat[0] = 0 if field.flat[0] != 0 else 1
+        with pytest.raises(ValueError, match="Conflicting meshes for household/drawer"):
+            lib.group_instances(world, groups)
+        field[:] = original
+    piece.faces = piece.faces[:, ::-1]
+    with pytest.raises(ValueError, match="Conflicting meshes"):
+        lib.group_instances(world, groups)
+    piece.faces = piece.faces[:, ::-1]
+    world["instances"][i]["size"] = [8, 8, 8]
+    with pytest.raises(ValueError, match="Rebuild scene"):
+        lib.group_instances(world, groups)

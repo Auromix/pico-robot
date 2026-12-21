@@ -270,11 +270,6 @@ def lounge(d):
     d.disk("bronze", 7.419, -1.716, 0.086, 0.059, 0.02, 22)
     d.oval("ivory", 7.419, -1.716, 0.163, 0.179, 0.071, 0.169, tilt=0.14, n=20)
     d.group = "Reading"
-    # Socket and brass floor-switch at the end of the flex.
-    d.box("bronze", 4.29, 4.394, -0.593, 0.086, 0.027, 0.084, 0.007)
-    d.rod("ink", (4.289, 4.455, -0.789), (4.289, 4.361, -0.59), 0.005, 8)
-    d.disk("bronze", 4.422, 3.687, -0.785, 0.043, 0.028, 20)
-    d.disk("nut", 4.422, 3.687, -0.768, 0.031, 0.012, 16)
     # A low row of book spines with a bookmark on the reading ledge.
     for i in range(3):
         z = -0.224 + 0.027 * i

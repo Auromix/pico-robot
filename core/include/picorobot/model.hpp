@@ -131,6 +131,7 @@ struct Placement {
     int area{};
     Pose pose{};
     float yaw{};
+    bool detached{};
 };
 using Layout = std::array<Placement, maxObjects>;
 inline Layout initial(const World& world) {

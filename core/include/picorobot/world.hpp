@@ -16,6 +16,24 @@ struct Area {
     float yaw;
     Patch worktop, floor;
 };
+// Optional surfaces share the rigid body's transform but carry no contacts.
+struct Decoration {
+    std::string_view remove, attach, removeEn, attachEn;
+    std::string_view surfaces[8];
+    bool exists() const { return !surfaces[0].empty(); }
+    unsigned match(std::string_view surface) const {
+        for (int i = 0; i < 8 && !surfaces[i].empty(); ++i)
+            if (surface == surfaces[i])
+                return 1u << i;
+        return 0;
+    }
+    unsigned mask() const {
+        unsigned value = 0;
+        for (int i = 0; i < 8 && !surfaces[i].empty(); ++i)
+            value |= 1u << i;
+        return value;
+    }
+};
 struct Item {
     std::string_view id, asset, name, en;
     Constraint motion;
@@ -27,6 +45,7 @@ struct Item {
     Vec pivot, axis;
     float lo, hi, force, mass;
     bool sprung, rectangular;
+    Decoration decoration{};
     bool movable() const { return motion == Constraint::Free; }
     bool driven() const {
         return motion == Constraint::Hinge || motion == Constraint::Slide ||
